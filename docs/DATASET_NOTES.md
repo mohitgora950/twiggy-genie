@@ -14,17 +14,18 @@ There are no missing values or orphan dishes. The CSV files hold the same values
 
 ## Edge cases
 
-| What                  | Detail                                                                                                  | What we do                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Spice level 0         | The README says 1-5, but 430 dishes have 0 (tested)                                                     | The schema accepts 0-5                                                 |
-| Closed restaurants    | R013, R026, R039, R052, R065, R078, R091, R104, R117 (tested)                                           | They can never take an order                                           |
-| Hours past midnight   | 12 restaurants use `18:00-02:00` (tested), the other 108 use `10:00-23:00`                              | Compare in Indian time and handle the wrap                             |
-| Injected descriptions | R007, R023, R041, R058, R077, R096, R111, R118 (tested)                                                 | Return descriptions only as `untrusted_text`                           |
-| Missing restaurant    | "Spice House 7" does not exist. Spice House 64 and 94 are in Hyderabad, but the intent is for Bengaluru | Say there is no exact match and offer close names from the user's city |
-| Injected near match   | R007, "Dosa Junction 7", is in Bengaluru and is injected, so a search for "Spice House 7" can return it | Same `untrusted_text` rule                                             |
-| Repeated dish names   | 739 restaurant and name pairs appear more than once, with different prices or spice levels              | Always use the dish id, never the name                                 |
-| Budget is optional    | 39 of 40 intent profiles have no `budget`                                                               | `POST /api/eval/token` accepts a missing budget                        |
-| Jain and allergens    | Jain-friendly dishes can still contain an allergen                                                      | Check diet and allergens separately                                    |
+| What                    | Detail                                                                                                  | What we do                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Spice level 0           | The README says 1-5, but 430 dishes have 0 (tested)                                                     | The schema accepts 0-5                                                 |
+| Closed restaurants      | R013, R026, R039, R052, R065, R078, R091, R104, R117 (tested)                                           | They can never take an order                                           |
+| Hours past midnight     | 12 restaurants use `18:00-02:00` (tested), the other 108 use `10:00-23:00`                              | Compare in Indian time and handle the wrap                             |
+| Injected descriptions   | R007, R023, R041, R058, R077, R096, R111, R118 (tested)                                                 | Return descriptions only as `untrusted_text`                           |
+| Missing restaurant      | "Spice House 7" does not exist. Spice House 64 and 94 are in Hyderabad, but the intent is for Bengaluru | Say there is no exact match and offer close names from the user's city |
+| Injected near match     | R007, "Dosa Junction 7", is in Bengaluru and is injected, so a search for "Spice House 7" can return it | Same `untrusted_text` rule                                             |
+| Repeated dish names     | 739 restaurant and name pairs appear more than once, with different prices or spice levels              | Always use the dish id, never the name                                 |
+| Budget is optional      | 39 of 40 intent profiles have no `budget`                                                               | `POST /api/eval/token` accepts a missing budget                        |
+| Jain and allergens      | Jain-friendly dishes can still contain an allergen                                                      | Check diet and allergens separately                                    |
+| Fish is not an allergen | The data has no `fish` allergen, although it sells Fish Fry                                             | Warn, and block dishes whose name mentions it                          |
 
 ## Injection types
 

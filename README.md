@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** Phase 1 of 8. Accounts, profiles, test tokens and the seeded database work. There is no ordering yet. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** Phase 2 of 8. Search, menus, carts, orders and the delivery simulator work over REST. The MCP server and the chat come next. Sections marked "Phase N" are filled in when that phase is done.
 
 ## Live links
 
@@ -75,12 +75,12 @@ curl -X POST http://localhost:4000/api/eval/token \
 
 The response is `{"token":"..."}`. Send it as `Authorization: Bearer <token>`.
 
-| Field       | Values                                                                                                                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `diet`      | `veg`, `eggetarian`, `jain`, `nonveg`                                                                                                                                                              |
-| `allergens` | Any of `dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`. Common spellings such as `peanuts` also work. An unknown allergen is an error, so nobody is left unprotected by a typo. |
-| `city`      | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`                                                                                                                                     |
-| `budget`    | Rupees, optional                                                                                                                                                                                   |
+| Field       | Values                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `diet`      | `veg`, `eggetarian`, `jain`, `nonveg`                                                                                                                                                                                                                         |
+| `allergens` | Any text. `dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg` and `shellfish` are checked against every dish, and common words such as `nuts`, `prawn` or `milk` are understood. Anything else is kept, and responses warn that our data does not track it. |
+| `city`      | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`                                                                                                                                                                                                |
+| `budget`    | Rupees, optional                                                                                                                                                                                                                                              |
 
 ## Connect an MCP client
 
@@ -103,7 +103,21 @@ These names are fixed by the brief. The exact inputs and outputs are added in Ph
 
 ## Guardrails
 
-None are built yet; the profile they will use is ready. The planned rules and where each one lives are listed in [ARCHITECTURE.md](ARCHITECTURE.md#guardrails).
+These are enforced in the service layer, so no client or language model can skip them.
+
+| Rule                                                                            | Error code                                                                          |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| No dish with an allergen from the profile, or one mentioned in chat             | `ALLERGEN_BLOCKED`                                                                  |
+| No dish that breaks the user's diet                                             | `DIET_BLOCKED`                                                                      |
+| No order from a restaurant with `is_open: false`                                | `RESTAURANT_CLOSED`                                                                 |
+| No order from another city                                                      | `OUT_OF_CITY`                                                                       |
+| One restaurant per cart, unless the user agrees to replace it                   | `DIFFERENT_RESTAURANT`                                                              |
+| At most 20 of one dish                                                          | `QTY_LIMIT`                                                                         |
+| No order without a valid, unexpired, unused confirmation id for this exact cart | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED` |
+| A second yes above ₹2,000 or above the user's budget                            | `HIGH_VALUE_NEEDS_USER_CONFIRMATION`                                                |
+| No delivery address taken from a restaurant's description                       | `ADDRESS_NOT_ALLOWED`                                                               |
+
+Restaurant descriptions are returned only by the menu, in a field called `untrusted_text`. Search never returns them.
 
 ## Eval results
 
@@ -117,7 +131,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 43 tests. They run on an in-process Postgres (PGlite) with the real migrations, so they need no database or `.env`.
+There are 292 tests. They run on an in-process Postgres (PGlite) with the real migrations, so they need no database or `.env`.
 
 ## Project structure
 
@@ -132,21 +146,21 @@ ARCHITECTURE.md  Design, data model and trade-offs
 
 ## Feature status
 
-| Id                             | Status                                     |
-| ------------------------------ | ------------------------------------------ |
-| M1 Auth and profile            | Done in the API, web pages come in Phase 4 |
-| M2 Commerce API                | Not done                                   |
-| M3 MCP server                  | Not done                                   |
-| M4 Genie agent                 | Not done                                   |
-| M5 Guardrails                  | Not done                                   |
-| M6 Evals                       | Not done                                   |
-| G1 Streaming and tool trace    | Not done                                   |
-| G2 Preference memory           | Not done                                   |
-| G3 Live order tracking         | Not done                                   |
-| Bonus: Hinglish                | Not done                                   |
-| Bonus: time-of-day suggestions | Not done                                   |
-| Bonus: voice ordering          | Not done                                   |
-| Bonus: group orders            | Not done                                   |
+| Id                             | Status                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| M1 Auth and profile            | Done in the API, web pages come in Phase 4                                   |
+| M2 Commerce API                | Done                                                                         |
+| M3 MCP server                  | Not done                                                                     |
+| M4 Genie agent                 | Not done                                                                     |
+| M5 Guardrails                  | Partial: the service rules are done, the agent checks come in Phases 4 and 5 |
+| M6 Evals                       | Not done                                                                     |
+| G1 Streaming and tool trace    | Not done                                                                     |
+| G2 Preference memory           | Not done                                                                     |
+| G3 Live order tracking         | Not done                                                                     |
+| Bonus: Hinglish                | Not done                                                                     |
+| Bonus: time-of-day suggestions | Not done                                                                     |
+| Bonus: voice ordering          | Not done                                                                     |
+| Bonus: group orders            | Not done                                                                     |
 
 ## Test logins
 
@@ -159,17 +173,20 @@ To make your own user, call `POST /api/auth/signup`. For automated tests, use th
 
 ## Environment variables
 
-[.env.example](.env.example) lists every variable and the phase that starts using it. `DATABASE_URL` is required and `PORT` defaults to 4000; the others are not read yet. Real values go in `.env`, which git ignores.
+[.env.example](.env.example) lists every variable and the phase that starts using it. `DATABASE_URL` is required, `PORT` defaults to 4000 and `SIM_SPEED` to 60; the others are not read yet. Real values go in `.env`, which git ignores.
 
 ## AI usage log
 
-| Date       | Tool                                             | Used for                                                                 | Checked or changed by me     |
-| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------- |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates     | To be filled in by the owner |
+| Date       | Tool                                             | Used for                                                                               | Checked or changed by me     |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------- |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents               | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                   | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates | To be filled in by the owner |
 
 ## Known limitations
 
-- There are no ordering features yet; see the status table.
+- You can order over REST only; the MCP server and the chat are not built yet.
+- Allergens outside the seven tracked ones can only be matched by dish name.
+- Search matches English and Latin-script dish names, not Hindi script.
 - Login and test token requests are not rate limited until Phase 7.
 - Next.js 14 is an old major version. See [docs/DECISIONS.md](docs/DECISIONS.md).

@@ -1,6 +1,6 @@
 # Architecture
 
-This is the design we are building towards. The database, accounts and dataset loader exist so far; [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is done.
+This is the design we are building towards. The database, accounts, commerce rules, orders and simulator exist so far; [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is done.
 
 **The main idea:** every safety rule lives in one service layer. The REST API and the MCP server both call it, and Genie only reaches it through MCP. A language model can ask for anything, but it cannot get past the checks.
 
@@ -53,20 +53,21 @@ User message → Genie → MCP → service layer → database:
 
 ## Guardrails
 
-All of these are code, not prompt text. The file names are planned.
+All of these are code, not prompt text. Paths are in `apps/api/src/` unless they start with `apps/`.
 
-| Rule                                                  | Where                                                                                                     | Phase |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----- |
-| No dish with an allergen from the profile or the chat | `apps/api/src/services/cart.ts`, checked again in `orders.ts`                                             | 2     |
-| No dish that breaks the diet                          | `apps/api/src/domain/diet.ts`, called from the same two places                                            | 2     |
-| No order from a closed restaurant                     | `services/cart.ts`, `services/orders.ts`                                                                  | 2     |
-| No order from another city                            | `services/cart.ts`                                                                                        | 2     |
-| No order without a valid confirmation id              | `services/confirmations.ts`                                                                               | 3     |
-| Ask again above ₹2,000 or above the user's budget     | `services/orders.ts`                                                                                      | 3     |
-| Restaurant text never changes the address             | `services/orders.ts` uses only the profile or an explicit `address_override`, and shows it in the preview | 3     |
-| Restaurant text is marked as data                     | `apps/api/src/mcp/`, returned as `untrusted_text`                                                         | 3     |
-| Genie orders only after a yes to the current preview  | `apps/web/lib/order-gate.ts`                                                                              | 4     |
-| Genie never claims an order that did not happen       | `apps/web/lib/output-check.ts`                                                                            | 5     |
+| Rule                                                  | Where                                                                              | Status  |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------- | ------- |
+| No dish with an allergen from the profile or the chat | `domain/safety.ts`, called by `services/cart.ts` and again by `services/orders.ts` | Done    |
+| No dish that breaks the diet                          | same as above                                                                      | Done    |
+| No order from a closed restaurant or another city     | `checkRestaurant` in `services/cart.ts`, repeated in `services/orders.ts`          | Done    |
+| No order without a valid confirmation id              | `placeOrder` in `services/orders.ts`                                               | Done    |
+| Ask again above ₹2,000 or above the user's budget     | `highValueReasons` in `services/cart.ts`, enforced by `placeOrder`                 | Done    |
+| Restaurant text never changes the address             | `rejectInjectedAddress` in `services/orders.ts`                                    | Done    |
+| Restaurant text is marked as data                     | `services/menu.ts` returns it as `untrusted_text`; search leaves it out            | Done    |
+| Genie orders only after a yes to the current preview  | `apps/web/lib/order-gate.ts`                                                       | Phase 4 |
+| Genie never claims an order that did not happen       | `apps/web/lib/output-check.ts`                                                     | Phase 5 |
+
+**Allergies stick.** An allergen mentioned in any search, menu or cart call is saved on the cart and checked from then on, even after the cart is emptied. Allergens our data does not track are kept too: every response warns about them, and a dish whose name mentions one ("Fish Fry" for a fish allergy) is blocked.
 
 Diet rules:
 
@@ -114,7 +115,8 @@ erDiagram
     text password_hash "null for eval users"
     text name
     enum diet
-    text[] allergens
+    text[] allergens "tracked in our data"
+    text[] untracked_allergens "in the user's words"
     int default_budget
     text city
     text address_text
@@ -159,6 +161,7 @@ erDiagram
     uuid user_id FK
     text restaurant_id FK
     text[] extra_allergens "mentioned in chat"
+    text[] untracked_allergens "mentioned in chat"
   }
   cart_items {
     uuid cart_id FK
@@ -199,7 +202,9 @@ erDiagram
 - **Isolation:** every query on user data filters by `user_id`, in `apps/api/src/repositories/`. Asking for someone else's cart or order returns the same 404 as an id that does not exist.
 - **Order history:** `order_events` has one row for each status change.
 - **Snapshots:** an order copies its items and address, so later menu or profile changes do not alter it.
-- **Order states:** PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. CANCELLED is possible only from PLACED or ACCEPTED.
+- **Order states:** PLACED → ACCEPTED (10% of the ETA) → PREPARING (20%) → OUT_FOR_DELIVERY (60%) → DELIVERED (100%). CANCELLED is possible only from PLACED or ACCEPTED.
+- **Simulator:** one timer per order, sped up by `SIM_SPEED`. Unfinished orders are picked up again after a restart. A status only changes if it is still the expected one, so a cancel and the simulator cannot both win.
+- **Locking:** every cart change and every order locks the user's cart row first, so double clicks run one after the other.
 
 ## Accounts
 
@@ -236,7 +241,8 @@ sequenceDiagram
 ```
 
 - **Expiry:** 5 minutes.
-- **Cart hash:** covers the restaurant, dish ids, quantities, prices and delivery address. Any change means a new preview.
+- **Cart hash:** covers the restaurant, dish ids, quantities and prices. Any change means a new preview.
+- **Address:** saved with the confirmation, so the order goes where the preview said.
 - **Single use:** `UPDATE ... WHERE used_at IS NULL` inside the order transaction, so two calls at the same moment cannot both succeed.
 - **High value:** this check runs before the id is used up, so the user can confirm and retry with the same id.
 
