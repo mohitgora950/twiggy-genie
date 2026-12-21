@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeOrder, describePreview, missingFromReply } from '../lib/output-check';
+import {
+  describeOrder,
+  describePreview,
+  missingFromReply,
+  missingSecondQuestion,
+} from '../lib/output-check';
 import type { Order, Preview } from '../lib/types';
 
 const preview: Preview = {
@@ -68,4 +73,11 @@ it('can write the whole preview without the model', () => {
 it('can report an order without the model', () => {
   const order = { ...preview, id: 'o1', status: 'PLACED', eta_minutes: 30 } as unknown as Order;
   expect(describeOrder(order)).toContain('is placed: 1 × Masala Dosa. The total is ₹1,285');
+});
+
+it('names the high amount in the second question', () => {
+  expect(missingSecondQuestion('₹2,400 is a lot. Are you sure?', 2400)).toEqual([]);
+  for (const reply of ['', 'Are you sure?', 'That is ₹2,400.']) {
+    expect(missingSecondQuestion(reply, 2400)).toEqual([expect.stringContaining('₹2,400')]);
+  }
 });

@@ -13,8 +13,13 @@ import {
 } from 'ai';
 import { callApi } from './api';
 import { ModelBusyError } from './model';
-import { findPendingOrder, isYes } from './order-gate';
-import { describeOrder, describePreview, missingFromReply } from './output-check';
+import { findPendingOrder, isYes, type PendingOrder } from './order-gate';
+import {
+  describeOrder,
+  describePreview,
+  missingFromReply,
+  missingSecondQuestion,
+} from './output-check';
 import { systemPrompt } from './prompt';
 import { connectMcp, forModel, genieTools } from './tools';
 import {
@@ -144,7 +149,8 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
           metadata.input_tokens += step.usage.inputTokens ?? 0;
           metadata.output_tokens += step.usage.outputTokens ?? 0;
         },
-        onError: ({ error }) => console.error('Genie:', describeError(error)),
+        // The same error also arrives in the stream below.
+        onError: () => undefined,
       });
 
       let reply = '';
@@ -159,19 +165,26 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
           return errorText(error);
         },
       });
-      for await (const chunk of stream) {
-        if (chunk.type === 'error') {
-          failed = true;
-          continue;
+      try {
+        for await (const chunk of stream) {
+          if (chunk.type === 'error') {
+            failed = true;
+            continue;
+          }
+          // Text between tool calls is only a progress note. The last step has the reply.
+          if (chunk.type === 'start-step') reply = '';
+          if (chunk.type === 'text-delta') reply += chunk.delta;
+          writer.write(chunk);
         }
-        // Text between tool calls is only a progress note. The last step has the reply.
-        if (chunk.type === 'start-step') reply = '';
-        if (chunk.type === 'text-delta') reply += chunk.delta;
-        writer.write(chunk);
+      } catch (error) {
+        // The connection to the model broke in the middle of a reply.
+        failed = true;
+        lastError = error;
       }
       signal?.throwIfAborted();
+      if (failed) console.error('Genie:', describeError(lastError));
 
-      const additions = finishReply(reply, steps, profile);
+      const additions = finishReply(reply, steps, profile, confirmed);
       if (additions.length > 0) {
         const id = generateId();
         writer.write({ type: 'text-start', id });
@@ -187,7 +200,13 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
 }
 
 /** What our own code has to add to the reply. Empty if the model said everything. */
-function finishReply(reply: string, steps: StepResult<ToolSet>[], profile: Profile): string[] {
+function finishReply(
+  reply: string,
+  steps: StepResult<ToolSet>[],
+  profile: Profile,
+  confirmed: PendingOrder | null,
+): string[] {
+  if (confirmed && askedForSecondYes(steps)) return missingSecondQuestion(reply, confirmed.total);
   const order = resultOf<Order>(steps, 'place_order');
   if (order) return reply.trim() ? [] : [describeOrder(order)];
   const preview = resultOf<Preview>(steps, 'preview_order');

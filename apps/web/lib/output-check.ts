@@ -16,6 +16,14 @@ export function describeOrder(order: Order): string {
   return `Your order from ${order.restaurant.name} is placed: ${dishes(order.items)}. The total is ${rupees(order.total)}, and it should arrive in about ${order.eta_minutes} minutes.`;
 }
 
+/** Above ₹2,000 the user is asked twice, and the second question must name the amount. */
+export function missingSecondQuestion(reply: string, total: number): string[] {
+  const complete = reply.includes('?') && reply.replaceAll(',', '').includes(String(total));
+  return complete
+    ? []
+    : [`${rupees(total)} is a high amount. Are you sure you want to place this order?`];
+}
+
 /**
  * What the user must know before saying yes, but the reply left out. The prompt asks for
  * all of this too. This check makes sure of it, whatever the model wrote.

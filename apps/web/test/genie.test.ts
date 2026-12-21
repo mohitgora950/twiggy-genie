@@ -37,12 +37,26 @@ afterAll(async () => {
 const dish = pickDish((d) => d.id === 'D0001');
 const cheap = pickDish((d) => d.allergens.length === 0);
 
-/** One step of a scripted model: text, tool calls, or a failure. */
-type Step = string | [name: string, args: object | string][] | Error;
+/** One step of a scripted model: text, tool calls, a failure, or text that breaks off. */
+type Step = string | [name: string, args: object | string][] | Error | { cutOff: string };
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 };
+
+function brokenStream(text: string): ReadableStream<LanguageModelV3StreamPart> {
+  const parts: LanguageModelV3StreamPart[] = [
+    { type: 'text-start', id: 't' },
+    { type: 'text-delta', id: 't', delta: text },
+  ];
+  return new ReadableStream({
+    pull(controller) {
+      const part = parts.shift();
+      if (part) controller.enqueue(part);
+      else controller.error(new Error('the connection was cut'));
+    },
+  });
+}
 
 function scripted(...steps: Step[]) {
   const seen: LanguageModelV3CallOptions[] = [];
@@ -56,6 +70,8 @@ function scripted(...steps: Step[]) {
       const step = steps[seen.length] ?? 'The script is over.';
       seen.push(options);
       if (step instanceof Error) throw step;
+      if (typeof step === 'object' && 'cutOff' in step)
+        return { stream: brokenStream(step.cutOff) };
       const parts: LanguageModelV3StreamPart[] =
         typeof step === 'string'
           ? [
@@ -270,6 +286,26 @@ describe('when something breaks', () => {
     expect(first.text).toContain('Shall I place this order?');
     const second = await ask('yes', scripted(place, busy).model);
     expect(second.text).toContain('is placed');
+  });
+
+  it('asks the second question even if the model dies before it', async () => {
+    const { text: first } = await ask('ten dosas', scripted(add(10), preview, 'Shall I?').model);
+    const total = /₹[\d,]+/.exec(first)?.[0] ?? 'no total';
+    expect((await ask('yes', scripted(place, busy).model)).text).toContain(`${total} is a high`);
+    await ask('yes', scripted(place, 'Done.').model);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('completes the reply when the model breaks off in the middle of a sentence', async () => {
+    const { text } = await ask('a dosa', scripted(add(1), preview, { cutOff: 'Here is' }).model);
+    expect(text).toMatch(/^Here is[^]*The total is ₹\d+/);
+    expect(text).toContain('?');
+  });
+
+  it('reports a reply that breaks off when we cannot complete it', async () => {
+    await expect(ask('hi', scripted({ cutOff: 'Hello, I' }).model)).rejects.toThrow(
+      /^Something went wrong/,
+    );
   });
 
   it('recovers from an unknown tool and from broken arguments', async () => {

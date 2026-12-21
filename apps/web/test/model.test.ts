@@ -130,6 +130,15 @@ describe('withRetry', () => {
     expect(await retrying([fakeModel('a', answers).model]).read()).toBe('hello');
   });
 
+  it('retries a model that starts to write but breaks off before the first word', async () => {
+    const start: LanguageModelV3StreamPart[] = [
+      { type: 'stream-start', warnings: [] },
+      { type: 'text-start', id: '1' },
+      { type: 'error', error: apiError(503) },
+    ];
+    expect(await retrying([fakeModel('a', [start, hello]).model]).read()).toBe('hello');
+  });
+
   it('stops when the wait would be too long', async () => {
     const { model, calls } = fakeModel('a', [apiError(429)]);
     await expect(retrying([model], 10_000).read()).rejects.toBeInstanceOf(ModelBusyError);

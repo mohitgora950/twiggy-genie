@@ -44,7 +44,8 @@ export function retryDelay(error: unknown, attempt: number): number | undefined 
   return Math.max(seconds ? Number(seconds) * 1000 || 0 : 0, backoff);
 }
 
-const NO_CONTENT = ['stream-start', 'response-metadata', 'raw'];
+/** Until one of these arrives the user has seen nothing, so we can still start again. */
+const CONTENT = ['text-delta', 'tool-call'];
 
 /** Starts a stream and waits for real content, so a failure up to there can be retried. */
 async function startStream(
@@ -81,7 +82,7 @@ async function startStream(
       throw new BadReplyError(`${model.modelId} sent an empty reply`);
     }
     seen.push(value);
-    if (!NO_CONTENT.includes(value.type)) break;
+    if (CONTENT.includes(value.type)) break;
   }
 
   const stream = new ReadableStream<LanguageModelV3StreamPart>({
