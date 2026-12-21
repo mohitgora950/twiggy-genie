@@ -1,0 +1,20 @@
+# The API and MCP server on Render's free plan. The steps are in DEPLOY.md.
+services:
+  - type: web
+    name: twiggy-api
+    runtime: node
+    plan: free
+    # Next to the Neon database. It cannot be changed later.
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    # The seed creates missing tables and reloads the restaurants. Users, carts and orders stay.
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @twiggy/api build && pnpm seed
+    startCommand: node apps/api/dist/server.js
+    healthCheckPath: /health
+    envVars:
+      # Render asks for this one. It is never written in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: BEHIND_PROXY
+        value: 'true'
