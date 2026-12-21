@@ -185,6 +185,14 @@ describe('the order gate', () => {
     expect(text).toContain('Shall I place this order?');
   });
 
+  it('does not order when the model copies the real confirmation id without a yes', async () => {
+    const { calls } = await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    const { confirmation_id } = calls.at(-1)?.output as Preview;
+    const cheat: Step = [['place_order', { confirmation_id }]];
+    await ask('is it spicy?', scripted(cheat, 'A little.').model);
+    expect(await orders()).toEqual([]);
+  });
+
   it('forces place_order after a yes, with our confirmation id', async () => {
     await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
     const { model, seen } = scripted(place, 'Done.');
