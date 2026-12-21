@@ -5,7 +5,7 @@ import {
 } from '@ai-sdk/provider';
 import { convertArrayToReadableStream, convertReadableStreamToArray } from 'ai/test';
 import { describe, expect, it } from 'vitest';
-import { geminiModels, ModelBusyError, retryDelay, withRetry } from '../lib/model';
+import { DAILY_QUOTA, geminiModels, ModelBusyError, retryDelay, withRetry } from '../lib/model';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -178,6 +178,18 @@ describe('withRetry', () => {
     const { model, calls } = fakeModel('a', [apiError(429)]);
     await expect(retrying([model], 10_000).read()).rejects.toBeInstanceOf(ModelBusyError);
     expect(calls.length).toBeLessThan(6);
+  });
+
+  it('names a daily quota in the log, and does not wait for it', async () => {
+    const reasons: string[] = [];
+    const quota = apiError(429, '{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');
+    const model = withRetry([fakeModel('a', [quota]).model], {
+      maxWaitMs: 60_000,
+      silenceMs: 50,
+      onFailure: (_, reason) => reasons.push(reason),
+    });
+    await expect(model.doStream({ prompt: [] })).rejects.toBeInstanceOf(ModelBusyError);
+    expect(reasons).toEqual([DAILY_QUOTA]);
   });
 
   it('reports a wrong key at once', async () => {

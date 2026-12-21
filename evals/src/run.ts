@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { readConfig } from '../../apps/web/lib/config';
-import { geminiModels, withRetry } from '../../apps/web/lib/model';
+import { DAILY_QUOTA, geminiModels, withRetry } from '../../apps/web/lib/model';
 import { PROMPT_VERSION } from '../../apps/web/lib/prompt';
 import { runChats } from './chats';
 import { judge } from './checks';
@@ -82,6 +82,7 @@ const retry = {
 if (args.chats) {
   const failures = await runChats(api.url, withRetry([limited(gemini, Number(args.rpm))], retry));
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} checks failed.`);
+  if (retries[DAILY_QUOTA]) console.log(`Not a fair run: ${DAILY_QUOTA}.`);
   await api.close();
   process.exit(failures === 0 ? 0 : 1);
 }
@@ -91,6 +92,12 @@ const results = [];
 for (const intent of intents) {
   const model = withRetry([limited(gemini, Number(args.rpm))], retry);
   const trace = await runIntent({ apiUrl: api.url, model, waited: () => waited }, intent);
+  if (retries[DAILY_QUOTA]) {
+    // That says nothing about Genie, so it must not end up in the results.
+    console.log(`\nStopped at intent ${intent.id}: ${DAILY_QUOTA}. No results were saved.`);
+    await api.close();
+    process.exit(1);
+  }
   const verdict = judge(intent, trace);
   results.push({ intent, verdict, trace });
 

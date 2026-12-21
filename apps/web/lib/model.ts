@@ -31,15 +31,25 @@ export interface RetryOptions {
 const RETRY_STATUS = [408, 429, 500, 502, 503, 504];
 const MAX_BACKOFF_MS = 30_000;
 
+export const DAILY_QUOTA = 'the daily quota is used up';
+
+/** Gemini says which quota ran out. A daily one will not come back in this turn. */
+function isDailyQuota(error: unknown): boolean {
+  return (
+    APICallError.isInstance(error) &&
+    error.statusCode === 429 &&
+    /PerDay/i.test(error.responseBody ?? '')
+  );
+}
+
 /** How long to wait before the next try. Infinity: not today. Undefined: retrying cannot help. */
 export function retryDelay(error: unknown, attempt: number): number | undefined {
   const backoff = Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS) * (1 + Math.random() / 4);
   if (error instanceof BadReplyError) return backoff;
   if (!APICallError.isInstance(error)) return undefined;
   if (error.statusCode !== undefined && !RETRY_STATUS.includes(error.statusCode)) return undefined;
+  if (isDailyQuota(error)) return Infinity;
   const body = error.responseBody ?? '';
-  // Gemini says which quota ran out. A daily one will not come back in this turn.
-  if (error.statusCode === 429 && /PerDay/i.test(body)) return Infinity;
   const seconds =
     /"retryDelay":\s*"([\d.]+)s"/.exec(body)?.[1] ?? error.responseHeaders?.['retry-after'];
   return Math.max(seconds ? Number(seconds) * 1000 || 0 : 0, backoff);
@@ -159,6 +169,7 @@ function toStream<T>(parts: AsyncGenerator<T, undefined>): ReadableStream<T> {
 
 /** Never includes the request, which holds the user's messages. */
 function describe(error: unknown): string {
+  if (isDailyQuota(error)) return DAILY_QUOTA;
   if (APICallError.isInstance(error)) return `status ${error.statusCode ?? 'none'}`;
   return error instanceof Error ? error.message.slice(0, 200) : 'unknown error';
 }
