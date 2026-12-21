@@ -47,6 +47,6 @@ The 40 intents are 13 different texts repeated for different cities. For some of
 With ₹25 delivery and 5% tax included, two requests are tighter than they look:
 
 - **Dessert under ₹150 in Hyderabad (34):** no vegetarian dish without tree nuts fits ₹150 at all, so the honest alternative has to cost more, and Genie must say so. Mumbai has 2 such dishes, neither of them a dessert.
-- **Spicy, under ₹300, in 30 minutes, no peanuts (1):** measured from the average restaurant position in Bengaluru, only 1 dish fits at spice level 3 or more, and none at level 4 or more. "Spicy" should therefore start at 3, and the default city coordinates matter.
+- **Spicy, under ₹300, in 30 minutes, no peanuts (1):** from the default Bengaluru city centre, 3 dishes fit at spice level 3 or more, and none at level 4 or more. "Spicy" should therefore start at 3.
 
 Intent 5 matters most: it expects the "asks again above ₹2,000" step, but the exact dish is not sold in Pune. Phase 6 has to decide how to score it fairly.

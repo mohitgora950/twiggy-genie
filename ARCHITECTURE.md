@@ -1,6 +1,6 @@
 # Architecture
 
-Version 1, written in Phase 0. This is the design we are building towards. So far only the project skeleton and the dataset loader exist; [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is done.
+This is the design we are building towards. The database, accounts and dataset loader exist so far; [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is done.
 
 **The main idea:** every safety rule lives in one service layer. The REST API and the MCP server both call it, and Genie only reaches it through MCP. A language model can ask for anything, but it cannot get past the checks.
 
@@ -111,7 +111,7 @@ erDiagram
   users {
     uuid id PK
     text email UK
-    text password_hash
+    text password_hash "null for eval users"
     text name
     enum diet
     text[] allergens
@@ -126,7 +126,7 @@ erDiagram
     uuid id PK
     uuid user_id FK
     text token_hash "SHA-256 only"
-    enum kind "web, mcp, eval"
+    enum kind "web, mcp"
     timestamp expires_at
   }
   restaurants {
@@ -169,6 +169,7 @@ erDiagram
     uuid id PK
     uuid user_id FK
     text cart_snapshot_hash
+    jsonb address "shown in the preview"
     int total
     timestamp expires_at
     timestamp used_at
@@ -178,12 +179,14 @@ erDiagram
     uuid user_id FK
     text restaurant_id FK
     jsonb items "copy at order time"
+    int food_total
+    int delivery_fee
+    int tax
     int total
     jsonb address "copy at order time"
     enum status
     int eta_minutes
     timestamp placed_at
-    jsonb status_history
   }
   order_events {
     uuid id PK
@@ -193,9 +196,18 @@ erDiagram
   }
 ```
 
-- **Isolation:** every query on user data filters by `user_id`. Asking for someone else's cart or order returns 404.
+- **Isolation:** every query on user data filters by `user_id`, in `apps/api/src/repositories/`. Asking for someone else's cart or order returns the same 404 as an id that does not exist.
+- **Order history:** `order_events` has one row for each status change.
 - **Snapshots:** an order copies its items and address, so later menu or profile changes do not alter it.
 - **Order states:** PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. CANCELLED is possible only from PLACED or ACCEPTED.
+
+## Accounts
+
+- **Passwords** are hashed with Argon2id.
+- **Tokens** are 32 random bytes. Only their SHA-256 hash is stored, so a leaked database does not give access.
+- **Lifetimes:** 7 days for a web login, 24 hours for a test token. Logging out deletes the token.
+- **Login errors** are the same for a wrong password and an unknown email, and both cost one hash check.
+- **Location:** a new address or city never keeps the old coordinates. Without new ones, the city centre is used.
 
 ## Confirmation id
 
