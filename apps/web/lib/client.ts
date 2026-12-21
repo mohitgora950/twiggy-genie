@@ -1,4 +1,5 @@
 const FALLBACK = 'Something went wrong. Please try again.';
+const OFFLINE = 'You seem to be offline. Check your connection and try again.';
 
 /** Reads our {"error":{"message"}} form, wherever it comes from. */
 export function readError(body: string): string {
@@ -11,6 +12,11 @@ export function readError(body: string): string {
   }
 }
 
+/** What to show when a chat message failed. Browsers report a lost connection as a TypeError. */
+export function chatError(error: Error): string {
+  return error instanceof TypeError ? OFFLINE : readError(error.message);
+}
+
 /** Calls one of our own routes from the browser. Throws an error with a readable message. */
 export async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -21,7 +27,7 @@ export async function send<T>(method: string, path: string, body?: unknown): Pro
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error('You seem to be offline. Check your connection and try again.');
+    throw new Error(OFFLINE);
   }
   const text = await response.text();
   if (response.status === 401 && !path.startsWith('/api/auth')) window.location.assign('/login');

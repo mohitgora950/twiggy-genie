@@ -4,7 +4,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readError, rupees, send } from '@/lib/client';
+import { chatError, rupees, send } from '@/lib/client';
 import { findPendingOrder } from '@/lib/order-gate';
 import { toolCalls, type Cart, type GenieMessage, type Profile } from '@/lib/types';
 import { CartPanel } from './cart-panel';
@@ -114,7 +114,7 @@ export function Chat({ profile }: { profile: Profile }) {
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
-    <div className="mx-auto grid h-dvh max-w-6xl grid-rows-[auto_1fr] px-4 lg:grid-cols-[1fr_20rem] lg:gap-x-8">
+    <div className="mx-auto grid h-dvh max-w-6xl grid-rows-[auto_1fr] px-4 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-8">
       <header className="flex items-center justify-between gap-4 py-4 lg:col-span-2">
         <Logo />
         <nav className="flex items-center gap-4 text-sm font-semibold sm:gap-5">
@@ -192,7 +192,7 @@ export function Chat({ profile }: { profile: Profile }) {
               )}
               {error && (
                 <div role="alert" className="card flex flex-wrap items-center gap-3 p-4">
-                  <p className="flex-1 text-chilli">{readError(error.message)}</p>
+                  <p className="flex-1 text-chilli">{chatError(error)}</p>
                   <button type="button" className="button-quiet" onClick={retry}>
                     Try again
                   </button>
