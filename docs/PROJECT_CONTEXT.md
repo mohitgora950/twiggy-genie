@@ -13,17 +13,17 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                            |
-| --------------------------------- | ----------------------------------------------------------------- |
-| 0 Plan and skeleton               | Done locally. CI has not run yet because there is no GitHub repo. |
-| 1 Data model and auth (M1)        | Todo                                                              |
-| 2 Commerce API and simulator (M2) | Todo                                                              |
-| 3 MCP server (M3)                 | Todo                                                              |
-| 4 Genie and web app (M4, G1)      | Todo                                                              |
-| 5 Guardrails (M5)                 | Todo                                                              |
-| 6 Evals (M6)                      | Todo                                                              |
-| 7 Deployment and docs             | Todo                                                              |
-| 8 G3, Hinglish and G2             | Todo, due 22 Dec                                                  |
+| Phase                             | Status                                                   |
+| --------------------------------- | -------------------------------------------------------- |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie |
+| 1 Data model and auth (M1)        | Todo                                                     |
+| 2 Commerce API and simulator (M2) | Todo                                                     |
+| 3 MCP server (M3)                 | Todo                                                     |
+| 4 Genie and web app (M4, G1)      | Todo                                                     |
+| 5 Guardrails (M5)                 | Todo                                                     |
+| 6 Evals (M6)                      | Todo                                                     |
+| 7 Deployment and docs             | Todo                                                     |
+| 8 G3, Hinglish and G2             | Todo, due 22 Dec                                         |
 
 Every M, G and bonus item is still todo.
 
@@ -86,9 +86,8 @@ Seed, eval and deploy commands come in Phases 1, 6 and 7.
 
 ## 11. To do next
 
-- Create the public GitHub repo and push, then check that CI is green.
-- Run a full-history secret scan before the first push: `gitleaks git .`
-- Answer the open questions in [DECISIONS.md](DECISIONS.md) before Phase 2.
+- Run a full-history secret scan before each push: `gitleaks git .`
+- One question is still open in [DECISIONS.md](DECISIONS.md); answer it before Phase 3.
 - Start Phase 1. It needs a Neon connection string in `.env`.
 - Improvement plan for 23-27 Dec: `docs/EASY_TASKS.md`, to be written at the end of 22 Dec.
 

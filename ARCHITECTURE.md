@@ -87,6 +87,12 @@ Allergens are checked separately from diet, so a Jain-friendly dish with peanuts
 
 With the user at the centre of the city, this gives 15 to 67 minutes across the dataset.
 
+`open_hours` never blocks an order; only `is_open: false` does. Outside its listed hours, a restaurant is shown as "may be closed now".
+
+## Price
+
+**Total** = food + ₹25 delivery + 5% tax on food. There are no other fees, and `preview_order` returns each part. A budget such as "under ₹300" is compared with this total.
+
 ## Data model
 
 ```mermaid

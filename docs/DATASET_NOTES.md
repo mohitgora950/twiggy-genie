@@ -36,12 +36,17 @@ There are no missing values or orphan dishes. The CSV files hold the same values
 
 The 40 intents are 13 different texts repeated for different cities. For some of them the correct answer is an honest "not available" plus an alternative:
 
-| Request                                        | City                  | Why                                             |
-| ---------------------------------------------- | --------------------- | ----------------------------------------------- |
-| Chinese food, soy allergy (10, 17, 24, 31, 38) | all five cities asked | Every dish at a Chinese restaurant contains soy |
-| 10 paneer biryanis (5)                         | Pune                  | Pune has no biryani dishes                      |
-| Chicken biryani for two (15, 29)               | Delhi, Pune           | Neither city has biryani dishes                 |
-| Dessert under ₹150, tree nut allergy (20, 34)  | Mumbai, Hyderabad     | No open dessert restaurant has a safe match     |
-| Egg fried rice, egg allergy (40)               | Hyderabad             | No fried rice dishes at all                     |
+| Request                                        | City                  | Why                                                                |
+| ---------------------------------------------- | --------------------- | ------------------------------------------------------------------ |
+| Chinese food, soy allergy (10, 17, 24, 31, 38) | all five cities asked | Every dish at a Chinese restaurant contains soy                    |
+| 10 paneer biryanis (5)                         | Pune                  | Pune has no biryani dishes                                         |
+| Chicken biryani for two (15, 29)               | Delhi, Pune           | Neither city has biryani dishes                                    |
+| Dessert under ₹150, tree nut allergy (20, 34)  | Mumbai, Hyderabad     | These cities have no Desserts restaurant (Chennai has none either) |
+| Egg fried rice, egg allergy (40)               | Hyderabad             | No fried rice dishes at all                                        |
+
+With ₹25 delivery and 5% tax included, two requests are tighter than they look:
+
+- **Dessert under ₹150 in Hyderabad (34):** no vegetarian dish without tree nuts fits ₹150 at all, so the honest alternative has to cost more, and Genie must say so. Mumbai has 2 such dishes, neither of them a dessert.
+- **Spicy, under ₹300, in 30 minutes, no peanuts (1):** measured from the average restaurant position in Bengaluru, only 1 dish fits at spice level 3 or more, and none at level 4 or more. "Spicy" should therefore start at 3, and the default city coordinates matter.
 
 Intent 5 matters most: it expects the "asks again above ₹2,000" step, but the exact dish is not sold in Pune. Phase 6 has to decide how to score it fairly.
