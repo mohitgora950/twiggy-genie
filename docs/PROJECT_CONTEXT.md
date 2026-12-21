@@ -154,6 +154,7 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 
 ## 11. To do next
 
+- **First, before Phase 5:** run `pnpm eval` once more. The last full run (10 of 10, no violations) was just before the change that lets Genie correct the cart after a preview. The free quota comes back at about 13:30 IST.
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
 - **Phase 5:** the guardrail suite in `tests/guardrails/`, and a check in `output-check.ts` that corrects a false "order placed" claim.
 - **Phase 6:** all 40 intents, three times, with cost. That is about 650 requests, more than one free day allows, so spread the runs over two days or use a paid key. Commit the final results, put them in the README and write `evals/FAILURES.md`.
