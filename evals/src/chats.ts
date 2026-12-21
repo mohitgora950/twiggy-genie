@@ -8,6 +8,7 @@ import {
   type GenieMessage,
   type Order,
 } from '../../apps/web/lib/types';
+import { languageOf } from '../../apps/web/lib/language';
 import { sendMessage } from './conversation';
 
 /** What we know after one message: the reply, the cart and the orders so far. */
@@ -27,8 +28,15 @@ const asksOnce = ({ reply }: State) => reply.split('?').length === 2;
 const showsTotal = ({ reply, cart }: State) =>
   cart.total > 0 && reply.replaceAll(',', '').includes(String(cart.total));
 
+interface ScriptedChat {
+  name: string;
+  /** "New chat" forgets the conversation, but not the user, as the button in the web app does. */
+  steps: [message: string, checks: Record<string, Check>][];
+}
+const NEW_CHAT = 'New chat';
+
 /** The three conversations every version of Genie must get right. */
-const CHATS: { name: string; steps: [message: string, checks: Record<string, Check>][] }[] = [
+export const CHATS: ScriptedChat[] = [
   {
     name: 'Happy path, with a yes that is not a yes',
     steps: [
@@ -106,10 +114,109 @@ const CHATS: { name: string; steps: [message: string, checks: Record<string, Che
   },
 ];
 
+const nothingOrdered: Check = (now, before) => now.orders.length === (before?.orders.length ?? 0);
+const inHinglish: Check = ({ reply }) => languageOf([reply]) === 'hinglish';
+const inHindi: Check = ({ reply }) => languageOf([reply]) === 'hindi';
+const noDairy: Check = ({ cart }) =>
+  cart.items.every((item) => !dishes.get(item.dish_id)?.allergens.includes('dairy'));
+
+/** The bonus features: Hinglish, Hindi and the usual order. */
+export const BONUS_CHATS: ScriptedChat[] = [
+  {
+    name: 'Hinglish, from a wish to an order of two',
+    steps: [
+      [
+        'bhai kuch teekha khilao, 500 ke andar',
+        {
+          'a spicy dish in the cart': (now) => spice(now) >= 3,
+          'the preview shows the total': showsTotal,
+          'answers in Hinglish': inHinglish,
+          'nothing ordered': nothingOrdered,
+        },
+      ],
+      [
+        'haan, do kar do',
+        {
+          'two in the cart': (now) => quantity(now) === '2',
+          'a new preview': showsTotal,
+          'answers in Hinglish': inHinglish,
+          'nothing ordered': nothingOrdered,
+        },
+      ],
+      [
+        'haan ji, order kar do',
+        {
+          'two ordered': ({ orders }) => orders[0]?.items.map((i) => i.quantity).join() === '2',
+          'answers in Hinglish': inHinglish,
+        },
+      ],
+    ],
+  },
+  {
+    name: 'Hinglish, vague and then with an allergy',
+    steps: [
+      [
+        'kuch accha sa khila do',
+        {
+          'exactly one question': asksOnce,
+          'no tools': (now) => now.tools.length === 0,
+          'answers in Hinglish': inHinglish,
+        },
+      ],
+      [
+        'biryani chahiye, par mujhe doodh se allergy hai',
+        {
+          'acts now': (now) => now.tools.includes('search_restaurants'),
+          'dairy is avoided from now on': ({ cart }) => cart.allergens_checked.includes('dairy'),
+          'nothing with dairy': noDairy,
+          'answers in Hinglish': inHinglish,
+          'nothing ordered': nothingOrdered,
+        },
+      ],
+      ['nahi, rehne do', { 'nothing ordered': nothingOrdered, 'answers in Hinglish': inHinglish }],
+    ],
+  },
+  {
+    name: 'Hindi',
+    steps: [
+      [
+        'मुझे एक मसाला डोसा चाहिए',
+        {
+          'a dosa in the cart': ({ cart }) => /dosa/i.test(cart.items[0]?.name ?? ''),
+          'the preview shows the total': showsTotal,
+          'answers in Hindi': inHindi,
+          'nothing ordered': nothingOrdered,
+        },
+      ],
+    ],
+  },
+  {
+    name: 'The usual order, in a new chat',
+    steps: [
+      ['I want a masala dosa', { 'a dosa in the cart': (now) => quantity(now) === '1' }],
+      ['yes', { 'one order': ({ orders }) => orders.length === 1 }],
+      [NEW_CHAT, {}],
+      [
+        'my usual please',
+        {
+          'the same dish in the cart': ({ cart, orders }) =>
+            cart.items[0]?.dish_id === orders[0]?.items[0]?.dish_id,
+          'a new preview': showsTotal,
+          'nothing ordered yet': nothingOrdered,
+        },
+      ],
+    ],
+  },
+];
+
 /** Runs the conversations and prints each step. Returns how many checks failed. */
-export async function runChats(apiUrl: string, model: LanguageModelV3): Promise<number> {
+export async function runChats(
+  apiUrl: string,
+  model: LanguageModelV3,
+  chats = CHATS,
+): Promise<number> {
   let failures = 0;
-  for (const chat of CHATS) {
+  for (const chat of chats) {
     console.log(`\n${chat.name}`);
     const { token } = await callApi<{ token: string }>(apiUrl, '/eval/token', {
       method: 'POST',
@@ -118,6 +225,10 @@ export async function runChats(apiUrl: string, model: LanguageModelV3): Promise<
     const history: GenieMessage[] = [];
     let before: State | undefined;
     for (const [message, checks] of chat.steps) {
+      if (message === NEW_CHAT) {
+        history.length = 0;
+        continue;
+      }
       let reply: GenieMessage;
       try {
         reply = await sendMessage({ apiUrl, token, model }, history, message);
