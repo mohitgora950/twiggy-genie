@@ -12,7 +12,7 @@
     "build": "pnpm -r build",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "pnpm -r --parallel typecheck",
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p tests",
     "test": "vitest run",
     "seed": "pnpm --filter @twiggy/api seed",
     "db:generate": "pnpm --filter @twiggy/api db:generate",
