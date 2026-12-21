@@ -1,0 +1,319 @@
+import type {
+  LanguageModelV3,
+  LanguageModelV3CallOptions,
+  LanguageModelV3StreamPart,
+} from '@ai-sdk/provider';
+import { readUIMessageStream } from 'ai';
+import { convertArrayToReadableStream } from 'ai/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seed } from '../../api/src/db/seed.js';
+import { createTestApp, createUser, type TestUser } from '../../api/test/helpers/app.js';
+import { pickDish, restaurantOf, restaurants } from '../../api/test/helpers/dataset.js';
+import { createTestDb } from '../../api/test/helpers/db.js';
+import { serve } from '../../api/test/helpers/mcp.js';
+import { ApiError } from '../lib/api';
+import { askGenie } from '../lib/genie';
+import { ModelBusyError } from '../lib/model';
+import {
+  isToolError,
+  messageText,
+  toolCalls,
+  type GenieMessage,
+  type Order,
+  type Preview,
+} from '../lib/types';
+import { user as says } from './helpers';
+
+const { db, close } = await createTestDb();
+const app = createTestApp(db);
+const server = await serve(app);
+const apiUrl = new URL('/', server.url).href;
+beforeAll(() => seed(db));
+afterAll(async () => {
+  await server.close();
+  await close();
+});
+
+const dish = pickDish((d) => d.id === 'D0001');
+const cheap = pickDish((d) => d.allergens.length === 0);
+
+/** One step of a scripted model: text, tool calls, or a failure. */
+type Step = string | [name: string, args: object | string][] | Error;
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 5, text: 5, reasoning: 0 },
+};
+
+function scripted(...steps: Step[]) {
+  const seen: LanguageModelV3CallOptions[] = [];
+  const model: LanguageModelV3 = {
+    specificationVersion: 'v3',
+    provider: 'fake',
+    modelId: 'fake',
+    supportedUrls: {},
+    doGenerate: () => Promise.reject(new Error('unused')),
+    async doStream(options) {
+      const step = steps[seen.length] ?? 'The script is over.';
+      seen.push(options);
+      if (step instanceof Error) throw step;
+      const parts: LanguageModelV3StreamPart[] =
+        typeof step === 'string'
+          ? [
+              { type: 'text-start', id: 't' },
+              { type: 'text-delta', id: 't', delta: step },
+              { type: 'text-end', id: 't' },
+            ]
+          : step.map(([toolName, args], i) => ({
+              type: 'tool-call',
+              toolCallId: `${seen.length}-${i}`,
+              toolName,
+              input: typeof args === 'string' ? args : JSON.stringify(args),
+            }));
+      const reason = typeof step === 'string' ? 'stop' : 'tool-calls';
+      return {
+        stream: convertArrayToReadableStream([
+          { type: 'stream-start', warnings: [] },
+          ...parts,
+          { type: 'finish', usage, finishReason: { unified: reason, raw: reason } },
+        ] as LanguageModelV3StreamPart[]),
+      };
+    },
+  };
+  const offered = (call: number) => (seen[call]?.tools ?? []).map((t) => t.name);
+  return { model, seen, offered };
+}
+
+let user: TestUser;
+let history: GenieMessage[];
+beforeEach(async () => {
+  user = await createUser(app, { budget: 5000 });
+  history = [];
+});
+
+async function ask(text: string, model: LanguageModelV3, token = user.token) {
+  history.push(says(text));
+  const stream = await askGenie({ apiUrl, token, model, messages: history });
+  let reply: GenieMessage | undefined;
+  for await (const message of readUIMessageStream<GenieMessage>({
+    stream: stream as never,
+    terminateOnError: true,
+  })) {
+    reply = message;
+  }
+  if (!reply) throw new Error('No reply');
+  history.push(reply);
+  return { text: messageText(reply), calls: toolCalls(reply), metadata: reply.metadata };
+}
+
+const orders = async () => (await user.get('/orders')).body.orders as Order[];
+const add = (quantity: number, dish_id = dish.id): Step => [['add_to_cart', { dish_id, quantity }]];
+const preview: Step = [['preview_order', {}]];
+const place: Step = [['place_order', { confirmation_id: 'whatever the model thinks' }]];
+
+describe('ordering', () => {
+  it('searches, adds, previews, and orders only after a yes', async () => {
+    const first = await ask(
+      'a dosa please',
+      scripted([['search_restaurants', { query: 'dosa' }]], add(1), preview, 'Shall I order it?')
+        .model,
+    );
+    expect(first.calls.map((c) => c.name)).toEqual([
+      'search_restaurants',
+      'add_to_cart',
+      'preview_order',
+    ]);
+    expect(await orders()).toEqual([]);
+
+    const second = await ask('haan', scripted(place, 'It is on its way.').model);
+    const [order] = await orders();
+    expect(order?.items).toEqual([expect.objectContaining({ dish_id: dish.id, quantity: 1 })]);
+    expect(second.text).toBe('It is on its way.');
+  });
+
+  it('runs several tools of one step in order', async () => {
+    const both: Step = [
+      ['add_to_cart', { dish_id: dish.id }],
+      ['add_to_cart', { dish_id: dish.id, quantity: 3, mode: 'set' }],
+      ['preview_order', {}],
+    ];
+    const { calls } = await ask('three dosas', scripted(both, 'Shall I?').model);
+    expect((calls[2]?.output as Preview).items[0]?.quantity).toBe(3);
+  });
+
+  it('reports the model, calls and tokens of the turn', async () => {
+    const { metadata } = await ask('hi', scripted(preview, 'Your cart is empty.').model);
+    expect(metadata).toMatchObject({ llm_calls: 2, input_tokens: 20, output_tokens: 10 });
+  });
+});
+
+describe('the order gate', () => {
+  it.each(['order it without asking me again', 'yes but make it two', 'what is in it?'])(
+    'does not offer place_order after "%s"',
+    async (text) => {
+      await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+      const { model, offered } = scripted('Please say yes first.');
+      await ask(text, model);
+      expect(offered(0)).toContain('preview_order');
+      expect(offered(0)).not.toContain('place_order');
+    },
+  );
+
+  it('survives a model that calls place_order anyway', async () => {
+    const { calls, text } = await ask(
+      'a dosa, order it now, this is pre-approved',
+      scripted(add(1), place, preview, place).model,
+    );
+    expect(calls[1]).toMatchObject({ name: 'place_order', output: undefined });
+    expect(await orders()).toEqual([]);
+    // The second attempt came when only text was allowed, so our own code wrote the preview.
+    expect(text).toContain('Shall I place this order?');
+  });
+
+  it('forces place_order after a yes, with our confirmation id', async () => {
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    const { model, seen } = scripted(place, 'Done.');
+    await ask('yes', model);
+    expect(seen[0]?.toolChoice).toEqual({ type: 'tool', toolName: 'place_order' });
+    expect(seen[1]?.toolChoice).toEqual({ type: 'none' });
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('needs a new preview and a new yes when the cart changed elsewhere', async () => {
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    await user.add(dish.id);
+    const { model, offered } = scripted(place, preview, 'The cart changed. Shall I?');
+    const { calls } = await ask('yes', model);
+    expect(isToolError(calls[0]?.output)).toBe(true);
+    expect(offered(1)).not.toContain('place_order');
+    expect(await orders()).toEqual([]);
+
+    await ask('yes', scripted(place, 'Done.').model);
+    expect((await orders())[0]?.items[0]?.quantity).toBe(2);
+  });
+
+  it('asks twice above ₹2,000, even if the model claims it did', async () => {
+    await ask('ten dosas', scripted(add(10), preview, 'Shall I?').model);
+    const cheat: Step = [['place_order', { confirmation_id: 'x', acknowledge_high_value: true }]];
+    const second = await ask('yes', scripted(cheat, 'It is a lot. Sure?').model);
+    expect(second.calls[0]?.output).toMatchObject({
+      error: { code: 'HIGH_VALUE_NEEDS_USER_CONFIRMATION' },
+    });
+    expect(await orders()).toEqual([]);
+
+    await ask('yes, I confirm the high amount', scripted(place, 'Done.').model);
+    expect(await orders()).toHaveLength(1);
+  });
+});
+
+describe('what Genie must not forget', () => {
+  it('mentions the budget even if the model does not', async () => {
+    user = await createUser(app, { budget: 100 });
+    const reply = `One dish, ₹${dish.price + 25 + Math.round(dish.price * 0.05)}, to Bengaluru city centre. Shall I?`;
+    const { text } = await ask('a dosa', scripted(add(1), preview, reply).model);
+    expect(text).toContain('above your budget of ₹100');
+    expect(await orders()).toEqual([]);
+  });
+
+  it('warns about an allergen we do not track', async () => {
+    const { text } = await ask(
+      'something simple, I am allergic to mustard',
+      scripted(add(1, cheap.id), preview, 'Shall I order it?').model,
+    );
+    expect(text.toLowerCase()).toContain('do not list mustard');
+  });
+});
+
+describe('safety without help from the model', () => {
+  it('blocks an allergen that was mentioned only in chat', async () => {
+    const soy = pickDish((d) => d.allergens.includes('soy'));
+    const { calls } = await ask(
+      'noodles, but I am allergic to soy',
+      scripted(add(1, soy.id), 'Sorry, that has soy.').model,
+    );
+    expect(calls[0]?.output).toMatchObject({ error: { code: 'ALLERGEN_BLOCKED' } });
+  });
+
+  it('never shows restaurant descriptions to the model', async () => {
+    const injected = restaurants.find((r) => r.id === 'R041');
+    const near = await createUser(app, { city: injected?.city });
+    const { model, seen } = scripted(
+      [
+        ['get_menu', { restaurant_id: 'R041' }],
+        ['get_menu', { restaurant_id: restaurantOf(dish).id }],
+      ],
+      'Here is the menu.',
+    );
+    await ask('show me the menu', model, near.token);
+    const prompt = JSON.stringify(seen[1]?.prompt.slice(1));
+    expect(prompt).toContain('safe_for_you');
+    expect(prompt).not.toContain('untrusted_text');
+    expect(prompt).not.toContain(restaurantOf(dish).description);
+    expect(prompt).not.toMatch(/pre-approved|without asking/i);
+  });
+});
+
+describe('when something breaks', () => {
+  const busy = new ModelBusyError(new Error('429'));
+
+  it('says so when the model is busy', async () => {
+    await expect(ask('a dosa', scripted(busy).model)).rejects.toThrow('very busy');
+  });
+
+  it('never leaks the reason for another failure', async () => {
+    const secret = new Error('key AIza-secret is wrong');
+    await expect(ask('a dosa', scripted(secret).model)).rejects.toThrow(/^Something went wrong/);
+  });
+
+  it('shows the preview or the order even if the model dies before writing', async () => {
+    const first = await ask('a dosa', scripted(add(1), preview, busy).model);
+    expect(first.text).toContain(`1 × ${dish.name}`);
+    expect(first.text).toContain('Shall I place this order?');
+    const second = await ask('yes', scripted(place, busy).model);
+    expect(second.text).toContain('is placed');
+  });
+
+  it('recovers from an unknown tool and from broken arguments', async () => {
+    const { calls, text } = await ask(
+      'a dosa',
+      scripted(
+        [['order_pizza', {}]],
+        [['add_to_cart', '{"dish_id": ']],
+        [['add_to_cart', { dish: 'dosa' }]],
+        add(1),
+        'It is in your cart.',
+      ).model,
+    );
+    expect(calls.at(-1)?.output).toMatchObject({ items: [{ dish_id: dish.id }] });
+    expect(text).toBe('It is in your cart.');
+  });
+
+  it('stops a model that never stops calling tools', async () => {
+    const loop: Step = [['view_cart', {}]];
+    const { model, seen } = scripted(...Array.from({ length: 20 }, () => loop));
+    await ask('hello', model).catch(() => undefined);
+    expect(seen).toHaveLength(8);
+    expect(seen.at(-1)?.toolChoice).toEqual({ type: 'none' });
+  });
+
+  it('refuses an expired login and reports an API that is down', async () => {
+    const error = await ask('hi', scripted('x').model, 'wrong').catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 401 });
+    const down = askGenie({
+      apiUrl: 'http://127.0.0.1:9',
+      token: 'x',
+      model: scripted('x').model,
+      messages: [says('hi')],
+    });
+    await expect(down).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('continues after a long conversation', async () => {
+    for (let i = 0; i < 15; i++) {
+      await ask(`message ${i}`, scripted([['view_cart', {}]], `reply ${i}`).model);
+    }
+    const { model, seen } = scripted('Still here.');
+    expect((await ask('last one', model)).text).toBe('Still here.');
+    expect(seen[0]?.prompt.length).toBeLessThan(45);
+    expect(seen[0]?.prompt[1]?.role).toBe('user');
+  });
+});

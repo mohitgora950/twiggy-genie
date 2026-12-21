@@ -2,6 +2,7 @@
   "name": "@twiggy/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
@@ -9,12 +10,22 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/google": "^3.0.156",
+    "@ai-sdk/provider": "^3.0.19",
+    "@ai-sdk/react": "^3.0.354",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ai": "^6.0.351",
     "next": "14.2.35",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0"
+    "@types/react-dom": "^18.3.0",
+    "tailwindcss": "^4.3.5"
   }
 }

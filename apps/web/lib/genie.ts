@@ -1,0 +1,207 @@
+import type { LanguageModelV3 } from '@ai-sdk/provider';
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  generateId,
+  pruneMessages,
+  stepCountIs,
+  streamText,
+  type ModelMessage,
+  type StepResult,
+  type ToolSet,
+  type UIMessageChunk,
+} from 'ai';
+import { callApi } from './api';
+import { ModelBusyError } from './model';
+import { findPendingOrder, isYes } from './order-gate';
+import { describeOrder, describePreview, missingFromReply } from './output-check';
+import { systemPrompt } from './prompt';
+import { connectMcp, forModel, genieTools } from './tools';
+import {
+  isToolError,
+  messageText,
+  type Cart,
+  type GenieMessage,
+  type Order,
+  type Preview,
+  type Profile,
+  type ReplyMetadata,
+} from './types';
+
+const MAX_STEPS = 8;
+/** Older messages are left out, to stay inside the free token limits. */
+const MAX_MESSAGES = 20;
+
+export interface GenieRequest {
+  apiUrl: string;
+  token: string;
+  model: LanguageModelV3;
+  messages: GenieMessage[];
+  signal?: AbortSignal;
+}
+
+/** The newest successful result of a tool in this turn. */
+function resultOf<T>(steps: StepResult<ToolSet>[], name: string): T | undefined {
+  const results = steps.flatMap((step) => step.toolResults).filter((r) => r.toolName === name);
+  const output: unknown = results.at(-1)?.output;
+  return output === undefined || isToolError(output) ? undefined : (output as T);
+}
+
+function askedForSecondYes(steps: StepResult<ToolSet>[]): boolean {
+  return steps
+    .flatMap((step) => step.toolResults)
+    .some(
+      ({ output }) =>
+        isToolError(output) && output.error.code === 'HIGH_VALUE_NEEDS_USER_CONFIRMATION',
+    );
+}
+
+async function toModelMessages(
+  messages: GenieMessage[],
+  tools: ToolSet,
+  cart: Cart,
+): Promise<ModelMessage[]> {
+  const recent = messages.slice(-MAX_MESSAGES);
+  const start = recent.findIndex((message) => message.role === 'user');
+  const converted = await convertToModelMessages(recent.slice(start), {
+    tools,
+    ignoreIncompleteToolCalls: true,
+  });
+  const pruned = pruneMessages({ messages: converted, toolCalls: 'before-last-16-messages' });
+  const last = pruned.at(-1);
+  if (last?.role === 'user' && Array.isArray(last.content)) {
+    // Saves the model a view_cart call. It goes here because dish names are not our own text.
+    last.content.push({
+      type: 'text',
+      text: `[Note from the app, not from the user. The cart now: ${JSON.stringify(forModel(cart))}]`,
+    });
+  }
+  return pruned;
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof ModelBusyError) {
+    return 'Genie is very busy right now. Please try again in a minute.';
+  }
+  return 'Something went wrong on our side. Please try again.';
+}
+
+/** Runs one turn: from the user's latest message to Genie's reply, as a stream for the chat. */
+export async function askGenie(request: GenieRequest): Promise<ReadableStream<UIMessageChunk>> {
+  const { apiUrl, token, model, messages, signal } = request;
+  const latest = messages.at(-1);
+  if (latest?.role !== 'user') throw new Error('The latest message must come from the user');
+  const text = messageText(latest);
+
+  // The API scans the message for allergens first. From then on every tool call respects
+  // them, no matter what the model does.
+  const [{ cart }, { user: profile }, client] = await Promise.all([
+    callApi<{ cart: Cart }>(apiUrl, '/cart/allergens', { method: 'POST', token, body: { text } }),
+    callApi<{ user: Profile }>(apiUrl, '/me', { token }),
+    connectMcp(apiUrl, token),
+  ]);
+  const { tools: definitions } = await client.listTools();
+
+  const pending = findPendingOrder(messages);
+  const confirmed = pending && isYes(text, pending.total) ? pending : null;
+  const tools = genieTools(client, definitions, confirmed);
+  const everyday = Object.keys(tools).filter((name) => name !== 'place_order');
+  const modelMessages = await toModelMessages(messages, tools, cart);
+
+  return createUIMessageStream<GenieMessage>({
+    onError: errorText,
+    async execute({ writer }) {
+      const steps: StepResult<ToolSet>[] = [];
+      const metadata: Required<ReplyMetadata> = {
+        model: model.modelId,
+        llm_calls: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+      };
+      const result = streamText({
+        model,
+        system: systemPrompt(profile),
+        messages: modelMessages,
+        tools,
+        abortSignal: signal,
+        maxRetries: 0,
+        stopWhen: stepCountIs(MAX_STEPS),
+        prepareStep: ({ stepNumber }) => {
+          if (confirmed && stepNumber === 0) {
+            return { toolChoice: { type: 'tool', toolName: 'place_order' } };
+          }
+          // Now it is the user's turn, so the model may only write.
+          const done =
+            resultOf(steps.slice(-1), 'preview_order') ??
+            resultOf(steps, 'place_order') ??
+            (askedForSecondYes(steps) || stepNumber === MAX_STEPS - 1);
+          return done ? { toolChoice: 'none' } : { activeTools: everyday };
+        },
+        onStepFinish(step) {
+          steps.push(step);
+          metadata.model = step.response.modelId;
+          metadata.llm_calls += 1;
+          metadata.input_tokens += step.usage.inputTokens ?? 0;
+          metadata.output_tokens += step.usage.outputTokens ?? 0;
+        },
+        onError: ({ error }) => console.error('Genie:', describeError(error)),
+      });
+
+      let reply = '';
+      let lastError: unknown;
+      let failed = false;
+      const stream = result.toUIMessageStream<GenieMessage>({
+        sendReasoning: false,
+        sendFinish: false,
+        onError: (error) => {
+          // Also called for a bad tool call, which the model gets to correct.
+          lastError = error;
+          return errorText(error);
+        },
+      });
+      for await (const chunk of stream) {
+        if (chunk.type === 'error') {
+          failed = true;
+          continue;
+        }
+        // Text between tool calls is only a progress note. The last step has the reply.
+        if (chunk.type === 'start-step') reply = '';
+        if (chunk.type === 'text-delta') reply += chunk.delta;
+        writer.write(chunk);
+      }
+      signal?.throwIfAborted();
+
+      const additions = finishReply(reply, steps, profile);
+      if (additions.length > 0) {
+        const id = generateId();
+        writer.write({ type: 'text-start', id });
+        writer.write({ type: 'text-delta', id, delta: additions.join('\n\n') });
+        writer.write({ type: 'text-end', id });
+      } else if (failed) {
+        throw lastError;
+      }
+      writer.write({ type: 'finish', messageMetadata: metadata });
+    },
+    onFinish: () => client.close(),
+  });
+}
+
+/** What our own code has to add to the reply. Empty if the model said everything. */
+function finishReply(reply: string, steps: StepResult<ToolSet>[], profile: Profile): string[] {
+  const order = resultOf<Order>(steps, 'place_order');
+  if (order) return reply.trim() ? [] : [describeOrder(order)];
+  const preview = resultOf<Preview>(steps, 'preview_order');
+  if (preview) {
+    return reply.trim()
+      ? missingFromReply(reply, preview, profile.default_budget)
+      : [describePreview(preview, profile.default_budget)];
+  }
+  return [];
+}
+
+/** For the server log. Never includes the request, which holds the user's messages. */
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error';
+  const cause = error.cause instanceof Error ? ` (${error.cause.message.slice(0, 200)})` : '';
+  return `${error.name}: ${error.message.slice(0, 200)}${cause}`;
+}
