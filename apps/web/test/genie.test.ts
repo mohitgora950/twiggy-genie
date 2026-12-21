@@ -156,6 +156,23 @@ describe('ordering', () => {
     expect((calls[2]?.output as Preview).items[0]?.quantity).toBe(3);
   });
 
+  it('lets the model correct the cart after a preview, but only once', async () => {
+    const remove: Step = [['add_to_cart', { dish_id: dish.id, quantity: 0, mode: 'set' }]];
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    const other = pickDish((d) => d.restaurant_id === dish.restaurant_id && d.id !== dish.id);
+    const { model, seen } = scripted(add(2, other.id), preview, remove, preview, 'Better?');
+    const { calls, text } = await ask('swap it', model);
+    expect((calls.at(-1)?.output as Preview).items).toMatchObject([{ dish_id: other.id }]);
+    expect(text).toContain('Better?');
+    // It cannot order, it must preview the corrected cart, and then it may only write.
+    expect(seen[2]?.tools?.map((t) => t.name)).toEqual(['add_to_cart', 'preview_order']);
+    expect(seen[3]?.toolChoice).toEqual({ type: 'tool', toolName: 'preview_order' });
+    expect(seen[4]?.toolChoice).toEqual({ type: 'none' });
+
+    await ask('yes', scripted(place, 'Done.').model);
+    expect((await orders())[0]?.items).toMatchObject([{ dish_id: other.id, quantity: 2 }]);
+  });
+
   it('reports the model, calls and tokens of the turn', async () => {
     const { metadata } = await ask('hi', scripted(preview, 'Your cart is empty.').model);
     expect(metadata).toMatchObject({ llm_calls: 2, input_tokens: 20, output_tokens: 10 });

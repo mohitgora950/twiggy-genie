@@ -14,7 +14,14 @@ const STATES: Record<string, CallState> = {
   'output-denied': 'failed',
 };
 
-function Part({ part, active }: { part: GenieMessage['parts'][number]; active: boolean }) {
+interface PartProps {
+  part: GenieMessage['parts'][number];
+  active: boolean;
+  /** False for a preview that Genie corrected in the same reply. */
+  current: boolean;
+}
+
+function Part({ part, active, current }: PartProps) {
   if (part.type === 'text') {
     return (
       <div className="space-y-2 leading-relaxed [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc">
@@ -32,7 +39,7 @@ function Part({ part, active }: { part: GenieMessage['parts'][number]; active: b
   return (
     <>
       <ToolCard call={call} state={state} />
-      {succeeded && call.name === 'preview_order' && (
+      {succeeded && current && call.name === 'preview_order' && (
         <PreviewCard preview={call.output as Preview} />
       )}
       {succeeded && call.name === 'place_order' && <OrderCard order={call.output as Order} />}
@@ -64,11 +71,12 @@ export const Message = memo(function Message({ message, active }: MessageProps) 
       </div>
     );
   }
+  const lastPreview = message.parts.map((part) => part.type).lastIndexOf('tool-preview_order');
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => (
         <CardBoundary key={i}>
-          <Part part={part} active={active} />
+          <Part part={part} active={active} current={i >= lastPreview} />
         </CardBoundary>
       ))}
     </div>

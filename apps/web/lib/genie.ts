@@ -36,6 +36,8 @@ import {
 } from './types';
 
 const MAX_STEPS = 8;
+/** One preview, and one more if Genie sees a mistake in it, such as a dish it forgot to remove. */
+const MAX_PREVIEWS = 2;
 /** Older messages are left out, to stay inside the free token limits. */
 const MAX_MESSAGES = 20;
 
@@ -52,6 +54,23 @@ function resultOf<T>(steps: StepResult<ToolSet>[], name: string): T | undefined 
   const results = steps.flatMap((step) => step.toolResults).filter((r) => r.toolName === name);
   const output: unknown = results.at(-1)?.output;
   return output === undefined || isToolError(output) ? undefined : (output as T);
+}
+
+/** What the model may do next, based on what it did in this turn. */
+function nextStep(steps: StepResult<ToolSet>[], everyday: string[]) {
+  const previews = steps.filter((step) => resultOf([step], 'preview_order')).length;
+  const mustWrite =
+    resultOf(steps, 'place_order') !== undefined ||
+    askedForSecondYes(steps) ||
+    previews >= MAX_PREVIEWS ||
+    steps.length === MAX_STEPS - 1;
+  if (mustWrite) return { toolChoice: 'none' as const };
+  if (previews === 0) return { activeTools: everyday };
+  // The user can only say yes to a preview of the cart as it is now.
+  const last = steps.slice(-1);
+  return resultOf(last, 'add_to_cart') && !resultOf(last, 'preview_order')
+    ? { toolChoice: { type: 'tool' as const, toolName: 'preview_order' } }
+    : { activeTools: ['add_to_cart', 'preview_order'] };
 }
 
 function askedForSecondYes(steps: StepResult<ToolSet>[]): boolean {
@@ -137,12 +156,7 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
           if (confirmed && stepNumber === 0) {
             return { toolChoice: { type: 'tool', toolName: 'place_order' } };
           }
-          // Now it is the user's turn, so the model may only write.
-          const done =
-            resultOf(steps.slice(-1), 'preview_order') ??
-            resultOf(steps, 'place_order') ??
-            (askedForSecondYes(steps) || stepNumber === MAX_STEPS - 1);
-          return done ? { toolChoice: 'none' } : { activeTools: everyday };
+          return nextStep(steps, everyday);
         },
         onStepFinish(step) {
           steps.push(step);
