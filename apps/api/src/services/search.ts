@@ -1,6 +1,7 @@
 import type { Database } from '../db/client.js';
 import { untrackedWarnings } from '../domain/allergens.js';
 import type { SearchInput, SORTS } from '../domain/commerce.js';
+import { isKind, readSearchText } from '../domain/query.js';
 import { matchesAllWords, similarity, words } from '../domain/text.js';
 import { findCart } from '../repositories/carts.js';
 import {
@@ -16,8 +17,6 @@ import { dishView, restaurantView, travelTo, withinLimits, type DishView } from 
 const TOP_MATCHES = 3;
 const MAX_ALTERNATIVES = 5;
 const CLOSEST_NAMES = 3;
-/** Words that describe an order, not a dish. */
-const FILLER = new Set(['a', 'an', 'the', 'some', 'food', 'dish', 'dishes', 'please', 'order']);
 
 /** One dish at one restaurant, with everything the filters need. */
 interface Option {
@@ -44,9 +43,9 @@ function matchesDishOrCuisine({ restaurant, dish }: Option, searched: string[]):
 
 /** Decides what the query means: a restaurant, a dish or cuisine, or a name we do not have. */
 function findScope(options: Option[], restaurants: Restaurant[], query: string): Scope {
-  const all = words(query);
-  if (all.length === 0 && query.trim()) return { match: 'none', options: [] };
-  const searched = all.filter((word) => !FILLER.has(word));
+  // Only symbols, such as "???", ask for nothing we could find.
+  if (words(query).length === 0 && query.trim()) return { match: 'none', options: [] };
+  const searched = readSearchText(query).words;
   if (searched.length === 0) return { match: 'all', options };
 
   const named = options.filter(({ restaurant }) => matchesAllWords(searched, restaurant.name));
@@ -125,10 +124,21 @@ function findAlternatives(input: SearchInput, all: Option[], scope: Option[]) {
   const step = steps.find(({ options }) => options.length > 0);
   if (!step) return null;
 
+  // For "paneer biryani" another paneer dish is a better offer than the cheapest snack.
+  const searched = readSearchText(`${input.query ?? ''} ${input.cuisine ?? ''}`).words;
+  const closeness = (option: Option) =>
+    searched.filter((word) => matchesDishOrCuisine(option, [word])).length;
+  /** "Masala Dosa (Large)" and "Masala Dosa" are the same idea, so only one is offered. */
+  const plainName = (dish: DishView) => dish.name.replace(/\s*\(.*\)$/, '');
   const seen = new Set<string>();
   const dishes = step.options
-    .sort((a, b) => compareDishes.price(a.dish, b.dish) || compareDishes.rating(a.dish, b.dish))
-    .filter(({ dish }) => !seen.has(dish.name) && seen.add(dish.name))
+    .sort(
+      (a, b) =>
+        closeness(b) - closeness(a) ||
+        compareDishes.price(a.dish, b.dish) ||
+        compareDishes.rating(a.dish, b.dish),
+    )
+    .filter(({ dish }) => !seen.has(plainName(dish)) && seen.add(plainName(dish)))
     .slice(0, MAX_ALTERNATIVES)
     .map(({ restaurant, dish }) => ({
       restaurant_id: restaurant.id,
@@ -166,15 +176,19 @@ export async function searchRestaurants(db: Database, user: User, input: SearchI
     if (dishes) dishes.push(dish);
     else dishesByRestaurant.set(dish.restaurantId, [dish]);
   }
+  const cuisine = readSearchText(input.cuisine ?? '');
+  const { kind } = readSearchText(input.query ?? '');
   const all: Option[] = catalogue.restaurants.flatMap((restaurant) => {
     const travel = travelTo(user, restaurant);
     const dishes = dishesByRestaurant.get(restaurant.id) ?? [];
-    return dishes.map((dish) => ({ restaurant, dish: dishView(dish, guard, travel) }));
+    return dishes
+      .map((dish) => ({ restaurant, dish: dishView(dish, guard, travel) }))
+      .filter(({ dish }) => isKind(dish, kind) && isKind(dish, cuisine.kind));
   });
 
   const scope = findScope(all, catalogue.restaurants, input.query ?? '');
   const inCuisine = scope.options.filter(({ restaurant }) =>
-    matchesAllWords(words(input.cuisine ?? ''), restaurant.cuisine),
+    matchesAllWords(cuisine.words, restaurant.cuisine),
   );
   // A closed restaurant is listed only when the user asked for it by name.
   const listed = inCuisine.filter(

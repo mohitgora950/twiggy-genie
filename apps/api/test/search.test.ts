@@ -14,6 +14,7 @@ interface FoundDish {
   id: string;
   name: string;
   veg_type: string;
+  jain_friendly: boolean;
   spice_level: number;
   allergens: string[];
   total_if_ordered_alone: number;
@@ -178,6 +179,17 @@ describe('sample requests', () => {
     expect(alternatives.dishes.length).toBeGreaterThan(0);
   });
 
+  it.each(['paneer biryani', 'spicy paneer biryani please'])(
+    'offers another paneer dish when "%s" is not sold in the city',
+    async (query) => {
+      const { found, alternatives } = await search({ diet: 'veg', city: 'Pune' }, { query });
+      expect(found).toEqual([]);
+      expect(alternatives.dishes[0].name).toContain('Paneer');
+      const names = alternatives.dishes.map((d: { name: string }) => d.name.replace(/ \(.*/, ''));
+      expect(new Set(names).size).toBe(names.length);
+    },
+  );
+
   it('offers a slightly dearer match before a different dish', async () => {
     const { alternatives, note } = await search(
       { city: 'Chennai' },
@@ -186,6 +198,40 @@ describe('sample requests', () => {
     expect(note).toMatch(/safe dishes match.*The cheapest costs ₹\d+/);
     expect(alternatives.reason).toContain('Matches the search');
     expect(alternatives.dishes[0].name).toContain('Paneer Biryani');
+  });
+});
+
+describe('words that describe an order', () => {
+  it.each(['jain', 'jain lunch', 'light jain food', 'Jain dinner please'])(
+    'reads "%s" as a diet, not as a dish name',
+    async (query) => {
+      const { top, match } = await search({ diet: 'nonveg', city: 'Mumbai' }, { query });
+      expect(match).toBe('all');
+      expect(top.length).toBeGreaterThan(0);
+      expect(top.every((d) => d.veg_type === 'veg' && d.jain_friendly)).toBe(true);
+    },
+  );
+
+  it('reads diets in the cuisine and next to a dish', async () => {
+    const jain = await search({ city: 'Mumbai' }, { cuisine: 'Jain' });
+    expect(jain.top.length).toBeGreaterThan(0);
+    const veg = await search({ city: 'Mumbai' }, { query: 'veg biryani' });
+    expect(veg.top.every((d) => d.veg_type === 'veg' && d.name.includes('Biryani'))).toBe(true);
+    for (const query of ['non-veg', 'non veg dinner', 'something nonveg']) {
+      const { top } = await search({ city: 'Mumbai' }, { query });
+      expect(top.every((d) => d.veg_type === 'nonveg')).toBe(true);
+    }
+  });
+
+  it('still finds nothing for a dish that is not sold', async () => {
+    expect((await search({}, { query: 'spicy sushi' })).found).toEqual([]);
+    expect((await search({}, { query: '???' })).found).toEqual([]);
+  });
+
+  it('reads them in a menu search too', async () => {
+    const res = await (await createUser(app)).get('/restaurants/R001/menu?query=spicy%20veg');
+    expect(res.body.dishes.length).toBeGreaterThan(0);
+    expect(res.body.dishes.every((d: FoundDish) => d.veg_type === 'veg')).toBe(true);
   });
 });
 

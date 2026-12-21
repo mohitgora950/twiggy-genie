@@ -1,7 +1,8 @@
 import type { Database } from '../db/client.js';
 import { untrackedWarnings } from '../domain/allergens.js';
 import type { MenuFilters } from '../domain/commerce.js';
-import { matchesAllWords, words } from '../domain/text.js';
+import { isKind, readSearchText } from '../domain/query.js';
+import { matchesAllWords } from '../domain/text.js';
 import { cleanDescription } from '../domain/untrusted.js';
 import { notFound } from '../errors.js';
 import { findCart } from '../repositories/carts.js';
@@ -23,7 +24,7 @@ export async function getMenu(
 
   const guard = guardFor(user, cart);
   const travel = travelTo(user, restaurant);
-  const searched = words(filters.query ?? '');
+  const searched = readSearchText(filters.query ?? '');
   return {
     restaurant: {
       ...restaurantView(restaurant, user, new Date()),
@@ -31,9 +32,14 @@ export async function getMenu(
       untrusted_text: cleanDescription(restaurant.description),
     },
     dishes: dishes
-      .filter((dish) => matchesAllWords(searched, dish.name))
+      .filter((dish) => matchesAllWords(searched.words, dish.name))
       .map((dish) => dishView(dish, guard, travel))
-      .filter((dish) => withinLimits(dish, filters) && (!filters.safe_only || dish.safe_for_you)),
+      .filter(
+        (dish) =>
+          isKind(dish, searched.kind) &&
+          withinLimits(dish, filters) &&
+          (!filters.safe_only || dish.safe_for_you),
+      ),
     warnings: untrackedWarnings(guard.untracked),
   };
 }
