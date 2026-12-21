@@ -34,6 +34,7 @@ import {
 } from '../services/orders.js';
 import { searchRestaurants } from '../services/search.js';
 import type { Simulator } from '../services/simulator.js';
+import { getUsual } from '../services/usual.js';
 
 const FILTER_TYPES = {
   numbers: ['max_price', 'min_rating', 'max_eta', 'spice_min', 'spice_max', 'limit'],
@@ -103,6 +104,11 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
 
   router.get('/orders', auth, async (_req, res) => {
     res.json({ orders: await getRecentOrders(db, simulator, getAuth(res).user) });
+  });
+
+  // For "your usual from ...?". It must come before /orders/:id.
+  router.get('/orders/usual', auth, async (_req, res) => {
+    res.json({ usual: await getUsual(db, getAuth(res).user) });
   });
 
   router.get('/orders/:id', auth, async (req, res) => {
