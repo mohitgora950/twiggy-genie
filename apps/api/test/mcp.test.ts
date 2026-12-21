@@ -44,6 +44,8 @@ describe('tool list', () => {
       expect(tool.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
       expect(tool.outputSchema).toMatchObject({ type: 'object' });
     }
+    // Some model providers accept only one type per schema.
+    expect(JSON.stringify(tools)).not.toContain('"type":[');
     const place = tools.find((t) => t.name === 'place_order');
     expect(place?.inputSchema.required).toEqual(['confirmation_id']);
   });

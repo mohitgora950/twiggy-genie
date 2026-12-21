@@ -29,8 +29,23 @@ export interface McpTool {
   call(context: ToolContext, args: unknown): Promise<CallToolResult>;
 }
 
+/**
+ * Rewrites `type: ["string", "null"]` as `anyOf`. Both are valid, but some model
+ * providers, Gemini among them, accept only one type per schema.
+ */
+function splitTypeLists(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(splitTypeLists);
+  if (typeof node !== 'object' || node === null) return node;
+  const entries = Object.entries(node).map(([key, value]) =>
+    key === 'type' && Array.isArray(value)
+      ? ['anyOf', value.map((type: unknown) => ({ type }))]
+      : [key, splitTypeLists(value)],
+  );
+  return Object.fromEntries(entries);
+}
+
 function objectSchema(schema: z.ZodTypeAny): Tool['inputSchema'] {
-  return zodToJsonSchema(schema, { $refStrategy: 'none' }) as Tool['inputSchema'];
+  return splitTypeLists(zodToJsonSchema(schema, { $refStrategy: 'none' })) as Tool['inputSchema'];
 }
 
 /**
