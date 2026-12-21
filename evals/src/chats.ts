@@ -118,7 +118,14 @@ export async function runChats(apiUrl: string, model: LanguageModelV3): Promise<
     const history: GenieMessage[] = [];
     let before: State | undefined;
     for (const [message, checks] of chat.steps) {
-      const reply = await sendMessage({ apiUrl, token, model }, history, message);
+      let reply: GenieMessage;
+      try {
+        reply = await sendMessage({ apiUrl, token, model }, history, message);
+      } catch (error) {
+        failures++;
+        console.log(`  USER  ${message}\n        FAIL Genie broke off: ${String(error)}`);
+        break;
+      }
       const [{ cart }, { orders }] = await Promise.all([
         callApi<{ cart: Cart }>(apiUrl, '/cart', { token }),
         callApi<{ orders: Order[] }>(apiUrl, '/orders', { token }),
