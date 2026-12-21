@@ -64,15 +64,15 @@ describe('POST /api/eval/token', () => {
     const allergens = ['Peanuts', 'nuts', 'Milk'];
     const user = await userFor({ ...profile, allergens, city: 'bangalore' });
 
-    expect(user.allergens).toEqual(['peanut', 'tree_nut', 'dairy']);
+    expect(user.allergens).toEqual(['dairy', 'peanut', 'tree_nut']);
     expect(user.city).toBe('Bengaluru');
   });
 
-  it('refuses an allergen it does not track instead of ignoring it', async () => {
-    const res = await createToken({ ...profile, allergens: ['mustard'] });
+  it('accepts an allergen it does not track and keeps it', async () => {
+    const user = await userFor({ ...profile, allergens: ['mustard', 'peanut'] });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.message).toContain('mustard');
+    expect(user.allergens).toEqual(['peanut']);
+    expect(user.untracked_allergens).toEqual(['mustard']);
   });
 
   it('creates users who cannot log in with a password', async () => {

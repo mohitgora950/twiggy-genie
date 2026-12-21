@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ALLERGENS, CITIES } from '../dataset/schema.js';
-import { parseAllergen, type Allergen } from './allergens.js';
+import { CITIES } from '../dataset/schema.js';
+import { parseAllergens } from './allergens.js';
 import { CITY_CENTRES, parseCity, type City } from './cities.js';
 
 export const DIETS = ['veg', 'eggetarian', 'jain', 'nonveg'] as const;
@@ -12,19 +12,12 @@ const city = z.string().transform((value, ctx): City => {
   return z.NEVER;
 });
 
-/** An unknown allergen is an error: ignoring it would silently leave the user unprotected. */
-const allergens = z.array(z.string()).transform((values, ctx): Allergen[] => {
-  const found = new Set<Allergen>();
-  for (const value of values) {
-    const parsed = parseAllergen(value);
-    if (!parsed) {
-      const message = `Unknown allergen "${value}". Use any of: ${ALLERGENS.join(', ')}`;
-      ctx.addIssue({ code: 'custom', message });
-    }
-    parsed?.forEach((allergen) => found.add(allergen));
-  }
-  return [...found];
-});
+/** Any text is accepted. Names we do not track are kept, so we can warn about them. */
+export const allergensInput = z
+  .array(z.string().max(100))
+  .max(50)
+  .nullish()
+  .transform((values) => parseAllergens(values ?? []));
 
 const diet = z.enum(DIETS);
 const budget = z.number().int().positive().max(1_000_000).nullable();
@@ -46,7 +39,7 @@ export const signupSchema = z
     password: z.string().min(8).max(128),
     name,
     diet,
-    allergens: allergens.default([]),
+    allergens: allergensInput,
     default_budget: budget.default(null),
     city,
     ...location,
@@ -60,9 +53,9 @@ export const loginSchema = z.object({
 });
 
 export const profilePatchSchema = z
-  .object({ name, diet, allergens, default_budget: budget, city })
+  .object({ name, diet, default_budget: budget, city })
   .partial()
-  .extend(location)
+  .extend({ allergens: allergensInput.optional(), ...location })
   .strict()
   .refine(hasCompleteCoordinates, coordinatesError)
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change');
@@ -70,7 +63,7 @@ export const profilePatchSchema = z
 /** The contract for POST /api/eval/token. Extra keys are ignored. */
 export const evalProfileSchema = z.object({
   diet,
-  allergens: allergens.default([]),
+  allergens: allergensInput,
   city,
   budget: budget.optional(),
 });

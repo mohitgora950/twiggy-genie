@@ -29,7 +29,8 @@ export async function signUp(db: Database, input: z.infer<typeof signupSchema>):
     passwordHash: await hashPassword(input.password),
     name: input.name,
     diet: input.diet,
-    allergens: input.allergens,
+    allergens: input.allergens.tracked,
+    untrackedAllergens: input.allergens.untracked,
     defaultBudget: input.default_budget,
     ...newLocation(input.city, input),
   });
@@ -55,7 +56,8 @@ export async function createEvalToken(
     email: `eval+${randomUUID()}@twiggy.test`,
     name: 'Eval User',
     diet: input.diet,
-    allergens: input.allergens,
+    allergens: input.allergens.tracked,
+    untrackedAllergens: input.allergens.untracked,
     defaultBudget: input.budget ?? null,
     ...newLocation(input.city),
   });
@@ -67,7 +69,8 @@ export async function updateProfile(db: Database, user: User, patch: ProfilePatc
   const updated = await updateUser(db, user.id, {
     name: patch.name,
     diet: patch.diet,
-    allergens: patch.allergens,
+    allergens: patch.allergens?.tracked,
+    untrackedAllergens: patch.allergens?.untracked,
     defaultBudget: patch.default_budget,
     ...changeLocation(
       { city: user.city, addressText: user.addressText, lat: user.lat, lng: user.lng },
@@ -86,6 +89,7 @@ export function toProfile(user: User) {
     name: user.name,
     diet: user.diet,
     allergens: user.allergens,
+    untracked_allergens: user.untrackedAllergens,
     default_budget: user.defaultBudget,
     city: user.city,
     address_text: user.addressText,

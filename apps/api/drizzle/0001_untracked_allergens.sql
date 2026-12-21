@@ -1,0 +1,2 @@
+ALTER TABLE "carts" ADD COLUMN "untracked_allergens" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN "untracked_allergens" text[] DEFAULT '{}'::text[] NOT NULL;

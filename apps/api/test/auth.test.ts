@@ -47,6 +47,7 @@ describe('signup', () => {
       name: 'Asha',
       diet: 'jain',
       allergens: ['peanut'],
+      untracked_allergens: [],
       default_budget: 400,
       city: 'Pune',
       address_text: 'Pune city centre',
@@ -78,7 +79,6 @@ describe('signup', () => {
     ['a bad email', { email: 'nope' }],
     ['an unknown diet', { diet: 'keto' }],
     ['an unknown city', { city: 'Paris' }],
-    ['an unknown allergen', { allergens: ['kryptonite'] }],
     ['a missing diet', { diet: undefined }],
     ['lat without lng', { lat: 18.5 }],
   ])('rejects %s', async (_name, change) => {
@@ -143,7 +143,7 @@ describe('PATCH /api/me', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({
-      allergens: ['tree_nut', 'soy'],
+      allergens: ['soy', 'tree_nut'],
       default_budget: null,
       diet: 'jain',
       city: 'Pune',

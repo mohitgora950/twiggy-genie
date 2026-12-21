@@ -50,7 +50,13 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash'),
   name: text('name').notNull(),
   diet: dietEnum('diet').notNull(),
+  /** Allergens the dataset records. */
   allergens: text('allergens').array().$type<Allergen[]>().notNull(),
+  /** Allergens we cannot check, in the user's own words. */
+  untrackedAllergens: text('untracked_allergens')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   defaultBudget: integer('default_budget'),
   city: text('city').$type<City>().notNull(),
   addressText: text('address_text').notNull(),
@@ -124,6 +130,10 @@ export const carts = pgTable('carts', {
   extraAllergens: text('extra_allergens')
     .array()
     .$type<Allergen[]>()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  untrackedAllergens: text('untracked_allergens')
+    .array()
     .notNull()
     .default(sql`'{}'::text[]`),
 });
