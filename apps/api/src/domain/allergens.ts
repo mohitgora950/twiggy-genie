@@ -59,7 +59,10 @@ export function parseAllergens(inputs: string[]): ParsedAllergens {
   const tracked = new Set<Allergen>();
   const untracked = new Map<string, string>();
   for (const input of inputs) {
-    for (const part of input.split(/[,;&+]|\s(?:and|aur|or)\s/i)) {
+    // Text without any known word is kept whole. Otherwise look for unknown parts:
+    // "peanut and sesame" must not lose the sesame.
+    const known = findTracked(input).length > 0;
+    for (const part of known ? input.split(/[,;&+]|\s(?:and|aur|or)\s/i) : [input]) {
       const text = part.trim().replace(/\s+/g, ' ');
       const found = findTracked(text);
       found.forEach((allergen) => tracked.add(allergen));

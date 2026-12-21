@@ -15,19 +15,13 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { Allergen } from '../domain/allergens.js';
 import type { City } from '../domain/cities.js';
+import { ORDER_STATUSES } from '../domain/order-status.js';
 import { DIETS } from '../domain/profile.js';
 
 export const dietEnum = pgEnum('diet', DIETS);
 export const vegTypeEnum = pgEnum('veg_type', ['veg', 'egg', 'nonveg']);
 export const tokenKindEnum = pgEnum('token_kind', ['web', 'mcp']);
-export const orderStatusEnum = pgEnum('order_status', [
-  'PLACED',
-  'ACCEPTED',
-  'PREPARING',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'CANCELLED',
-]);
+export const orderStatusEnum = pgEnum('order_status', ORDER_STATUSES);
 
 export interface Address {
   text: string;

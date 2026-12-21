@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { CITIES } from '../dataset/schema.js';
 import { parseAllergens } from './allergens.js';
 import { CITY_CENTRES, parseCity, type City } from './cities.js';
+import { distanceKm, type Point } from './delivery.js';
+import { AppError } from '../errors.js';
 
 export const DIETS = ['veg', 'eggetarian', 'jain', 'nonveg'] as const;
 
-const city = z.string().transform((value, ctx): City => {
+export const cityInput = z.string().transform((value, ctx): City => {
   const parsed = parseCity(value);
   if (parsed) return parsed;
   ctx.addIssue({ code: 'custom', message: `City must be one of: ${CITIES.join(', ')}` });
@@ -22,10 +24,13 @@ export const allergensInput = z
 const diet = z.enum(DIETS);
 const budget = z.number().int().positive().max(1_000_000).nullable();
 const name = z.string().trim().min(1).max(100);
+export const addressText = z.string().trim().min(1).max(300);
+export const latitude = z.number().min(-90).max(90);
+export const longitude = z.number().min(-180).max(180);
 const location = {
-  address_text: z.string().trim().min(1).max(300).optional(),
-  lat: z.number().min(-90).max(90).optional(),
-  lng: z.number().min(-180).max(180).optional(),
+  address_text: addressText.optional(),
+  lat: latitude.optional(),
+  lng: longitude.optional(),
 };
 
 function hasCompleteCoordinates(value: { lat?: number; lng?: number }): boolean {
@@ -41,7 +46,7 @@ export const signupSchema = z
     diet,
     allergens: allergensInput,
     default_budget: budget.default(null),
-    city,
+    city: cityInput,
     ...location,
   })
   .strict()
@@ -53,7 +58,7 @@ export const loginSchema = z.object({
 });
 
 export const profilePatchSchema = z
-  .object({ name, diet, default_budget: budget, city })
+  .object({ name, diet, default_budget: budget, city: cityInput })
   .partial()
   .extend({ allergens: allergensInput.optional(), ...location })
   .strict()
@@ -64,7 +69,7 @@ export const profilePatchSchema = z
 export const evalProfileSchema = z.object({
   diet,
   allergens: allergensInput,
-  city,
+  city: cityInput,
   budget: budget.optional(),
 });
 
@@ -83,6 +88,17 @@ interface LocationInput {
   lng?: number;
 }
 
+const MAX_KM_FROM_CENTRE = 50;
+
+/** Catches swapped or mistyped coordinates, which would give a nonsense delivery time. */
+export function checkNearCity(cityName: City, point: Point): void {
+  const km = Math.round(distanceKm(CITY_CENTRES[cityName], point));
+  if (km > MAX_KM_FROM_CENTRE) {
+    const message = `lat and lng are ${km} km from ${cityName}. Check the coordinates or the city.`;
+    throw new AppError(400, 'INVALID_INPUT', message);
+  }
+}
+
 function coordinates(input: LocationInput): { lat: number; lng: number } | undefined {
   return input.lat !== undefined && input.lng !== undefined
     ? { lat: input.lat, lng: input.lng }
@@ -90,10 +106,12 @@ function coordinates(input: LocationInput): { lat: number; lng: number } | undef
 }
 
 export function newLocation(cityName: City, input: LocationInput = {}): Location {
+  const point = coordinates(input) ?? CITY_CENTRES[cityName];
+  checkNearCity(cityName, point);
   return {
     city: cityName,
     addressText: input.address_text ?? `${cityName} city centre`,
-    ...(coordinates(input) ?? CITY_CENTRES[cityName]),
+    ...point,
   };
 }
 
@@ -102,6 +120,10 @@ export function changeLocation(current: Location, patch: ProfilePatch): Location
   if (patch.city !== undefined && patch.city !== current.city) {
     return newLocation(patch.city, patch);
   }
-  if (patch.address_text !== undefined) return newLocation(current.city, patch);
-  return { ...current, ...coordinates(patch) };
+  if (patch.address_text === undefined && !coordinates(patch)) return current;
+  return newLocation(current.city, {
+    address_text: patch.address_text ?? current.addressText,
+    lat: patch.lat,
+    lng: patch.lng,
+  });
 }
