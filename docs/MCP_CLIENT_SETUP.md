@@ -2,12 +2,12 @@
 
 This page connects MCP Inspector, Claude Desktop or any other MCP client to Twiggy, so you can order food from it.
 
-|               |                                                                                |
-| ------------- | ------------------------------------------------------------------------------ |
-| **Endpoint**  | `http://localhost:4000/mcp` on your computer. The public URL comes in Phase 7. |
-| **Transport** | Streamable HTTP, without sessions                                              |
-| **Access**    | `Authorization: Bearer <token>` on every request                               |
-| **Tools**     | 8, listed in the [README](../README.md#mcp-tools)                              |
+|               |                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Endpoint**  | `http://localhost:4000/mcp` on your computer. The public URL will be in the [README](../README.md#live-links). |
+| **Transport** | Streamable HTTP, without sessions                                                                              |
+| **Access**    | `Authorization: Bearer <token>` on every request                                                               |
+| **Tools**     | 8, listed in the [README](../README.md#mcp-tools)                                                              |
 
 Start the API first, as described in the [quick start](../README.md#quick-start).
 

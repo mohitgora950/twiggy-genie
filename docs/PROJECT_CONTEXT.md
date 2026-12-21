@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after Phase 4.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after Phases 5 and 6 without the full eval runs, and the first part of Phase 7.
 
 ## 1. What this is
 
@@ -13,19 +13,19 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                   |
-| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                     |
-| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                     |
-| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                 |
-| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                        |
-| 5 Guardrails (M5)                 | Service rules, order gate and most reply checks are done. The full guardrail suite and the check for false "order placed" claims are todo. |
-| 6 Evals (M6)                      | The runner and checkers exist, with ten intents run. All 40 intents three times, cost, and `evals/FAILURES.md` are todo.                   |
-| 7 Deployment and docs             | Todo                                                                                                                                       |
-| 8 G3, Hinglish and G2             | Todo, due 22 Dec                                                                                                                           |
+| Phase                             | Status                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                             |
+| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                               |
+| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                               |
+| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                           |
+| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                  |
+| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                          |
+| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. The three full runs on the real model are todo.                          |
+| 7 Deployment and docs             | Limits, request log, hosting config and `DEPLOY.md` are done. The deploy itself, live links and the check on the live site are todo. |
+| 8 G3, Hinglish and G2             | Todo, due 22 Dec                                                                                                                     |
 
-M1 to M4 and G1 are done, M5 and M6 are partly done. G2, G3 and the bonus items are todo. Genie already answers in Hinglish and Hindi, but this is not measured yet.
+M1 to M5 and G1 are done. M6 needs its full runs. G2, G3 and the bonus items are todo. Genie already answers in Hinglish and Hindi, but this is not measured yet.
 
 ## 3. Files
 
@@ -54,7 +54,7 @@ M1 to M4 and G1 are done, M5 and M6 are partly done. G2, G3 and the bonus items 
 | `apps/api/src/services/simulator.ts`                       | Moves orders through their stages                                                                   |
 | `apps/api/src/services/accounts.ts`, `passwords.ts`        | Accounts and passwords                                                                              |
 | `apps/api/src/services/chat.ts`                            | The daily chat limit for each user                                                                  |
-| `apps/api/src/http/`                                       | Bearer token check and error responses                                                              |
+| `apps/api/src/http/`                                       | Bearer token check, error responses, `rate-limit.ts` and `request-log.ts`                           |
 | `apps/api/src/routes/`                                     | REST endpoints, and `mcp.ts` for `/mcp`                                                             |
 | `apps/api/src/mcp/tools.ts`                                | The 8 tools and the descriptions a model reads                                                      |
 | `apps/api/src/mcp/outputs.ts`, `tool.ts`                   | Output schemas, and how input is checked and errors are returned                                    |
@@ -66,12 +66,17 @@ M1 to M4 and G1 are done, M5 and M6 are partly done. G2, G3 and the bonus items 
 | `apps/web/lib/genie.ts`                                    | One turn of Genie, from the user's message to the streamed reply                                    |
 | `apps/web/lib/order-gate.ts`                               | Which order is pending, and what counts as a yes                                                    |
 | `apps/web/lib/output-check.ts`                             | Adds what the reply left out before a yes                                                           |
+| `apps/web/lib/claims.ts`                                   | Removes sentences that claim an order that does not exist                                           |
 | `apps/web/lib/prompt.ts`                                   | The system prompt and its version                                                                   |
 | `apps/web/lib/model.ts`                                    | Gemini, with retries, a fallback model and recovery when a reply breaks off                         |
 | `apps/web/lib/tools.ts`                                    | Connects to the MCP server, and removes what the model must not see                                 |
 | `apps/web/lib/chat-request.ts`, `respond.ts`, `session.ts` | Checks chat messages, sends errors, keeps the login cookie                                          |
 | `apps/web/test/`                                           | Web tests. `genie.test.ts` runs a scripted model against the real API and MCP server.               |
-| `evals/src/run.ts`                                         | The eval command: options, rate limit, summary                                                      |
+| `evals/src/run.ts`                                         | The eval command: options and rate limit                                                            |
+| `evals/src/runner.ts`, `report.ts`                         | Runs the intents; turns complete runs into the table in the README, with cost                       |
+| `evals/FAILURES.md`                                        | What failed in real runs, why, and what changed                                                     |
+| `tests/guardrails/`                                        | Attacks every rule, through MCP and through Genie with a disobedient model                          |
+| `render.yaml`, `apps/web/vercel.json`                      | Hosting settings. The steps are in `DEPLOY.md`.                                                     |
 | `evals/src/conversation.ts`, `checks.ts`                   | The scripted user, and the checks for each intent                                                   |
 | `evals/src/chats.ts`                                       | The three acceptance conversations                                                                  |
 | `evals/src/unfinished.ts`                                  | Saves a run after every intent, and continues it later                                              |
@@ -92,7 +97,7 @@ All tables are in use.
 
 | Endpoint                                 | Input                                                                                                                                                                  | Output                                                                            |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`                                                                 |
+| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`, and `version` when hosted                                      |
 | `POST /api/auth/signup`                  | `email`, `password`, `name`, `diet`, `city`; optional `allergens`, `default_budget`, `address_text`, `lat`, `lng`                                                      | 201 with `token` and `user`                                                       |
 | `POST /api/auth/login`                   | `email`, `password`                                                                                                                                                    | `token` and `user`                                                                |
 | `POST /api/auth/logout`                  | Token                                                                                                                                                                  | 204                                                                               |
@@ -121,7 +126,7 @@ The web app has its own routes under `/api` for the browser: `auth/login`, `auth
 
 ## 6. Guardrails
 
-The file for each rule, and the one check still to come, are in [ARCHITECTURE.md](../ARCHITECTURE.md#guardrails).
+The file for each rule is in [ARCHITECTURE.md](../ARCHITECTURE.md#guardrails).
 
 ## 7. Confirmation id
 
@@ -136,36 +141,35 @@ Built in `apps/api/src/services/orders.ts`. The steps are in [ARCHITECTURE.md](.
 
 ## 9. Environment and hosting
 
-Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `CHAT_DAILY_LIMIT`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The apps are not hosted yet.
+Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `CHAT_DAILY_LIMIT`, `BEHIND_PROXY`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The apps are not hosted yet; [DEPLOY.md](../DEPLOY.md) has the steps.
 
 ## 10. Commands
 
-| Command             | What it does                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`      | Install packages                                                                                                                 |
-| `pnpm seed`         | Create or update the tables, then load the data; safe to repeat                                                                  |
-| `pnpm db:generate`  | Write a migration after a schema change                                                                                          |
-| `pnpm dev`          | API on port 4000, web on port 3000                                                                                               |
-| `pnpm lint`         | ESLint and Prettier check                                                                                                        |
-| `pnpm typecheck`    | TypeScript check                                                                                                                 |
-| `pnpm test`         | All tests                                                                                                                        |
-| `pnpm build`        | Build both apps                                                                                                                  |
-| `pnpm eval`         | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
-| `pnpm eval --chats` | The three acceptance conversations on the real model                                                                             |
+| Command              | What it does                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`       | Install packages                                                                                                                 |
+| `pnpm seed`          | Create or update the tables, then load the data; safe to repeat                                                                  |
+| `pnpm db:generate`   | Write a migration after a schema change                                                                                          |
+| `pnpm dev`           | API on port 4000, web on port 3000                                                                                               |
+| `pnpm lint`          | ESLint and Prettier check                                                                                                        |
+| `pnpm typecheck`     | TypeScript check                                                                                                                 |
+| `pnpm test`          | All tests                                                                                                                        |
+| `pnpm build`         | Build both apps                                                                                                                  |
+| `pnpm eval`          | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
+| `pnpm eval --chats`  | The three acceptance conversations on the real model                                                                             |
+| `pnpm eval --all`    | All 40 intents. Stops at the daily quota and continues later.                                                                    |
+| `pnpm eval --report` | Writes all complete runs of the newest version into the README                                                                   |
 
 Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits are 15 requests a minute, which the runner respects, and 500 requests a day for each model. Ten intents use about 55 requests. Every finished intent is saved in `evals/results/unfinished-*.json`. When the day's quota is gone, the runner stops, and the same command finishes the run later. It refuses to do so if the API, Genie, the checks or the data changed since, because one result must not mix two versions. `--fresh` starts over. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
 
 ## 11. To do next
 
-- **First, before Phase 5:** on 22 Dec after 13:30 IST, run `pnpm eval` on the latest commit and show the result. The last full run (10 of 10, no violations) was just before the change that lets Genie correct the cart after a preview. Start Phase 5 only after that.
-- **Before the next `pnpm dev`:** run `pnpm seed` once. It creates the new `chat_usage` table, and the chat does not work without it.
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
-- **Phase 5:** the guardrail suite in `tests/guardrails/`, and a check in `output-check.ts` that corrects a false "order placed" claim.
-- **Phase 6:** all 40 intents, three times, with cost. That is about 650 requests, more than one free day allows. Decided: no billing. The runs are split over 22 and 23 Dec, on the same model and without code changes in between. That leaves about 350 requests in those two days, or six runs of ten intents, for everything else. Commit the final results, put them in the README and write `evals/FAILURES.md`.
-- **Phase 7, database:** move local test data to a separate Neon branch, so production has only the seed data and the demo user. The production branch now holds test users and orders from local checks. Point the local `.env` at the new branch and delete the test rows in production.
-- **Phase 7, limits:** add rate limits to login, signup, test tokens and guest logins. Every guest click creates a user, who also gets a new daily chat limit.
-- **Phase 7, quota:** the hosted demo shares the same 500 free requests a day. There will be no paid key, so use a separate project for evals, or run none while the judges are testing.
-- **Phase 7, hosting:** the chat route may run for 60 seconds, so check the limit of the host.
+- **22 Dec, deploy:** the owner follows [DEPLOY.md](../DEPLOY.md). Then check the live site with MCP Inspector and in a private browser window, and put the links into the README and `MCP_CLIENT_SETUP.md`.
+- **22 Dec after 13:30 IST:** run `pnpm eval` on the latest commit and show the result. Prompt version 3 has not been run on the real model since Genie may correct the cart after a preview and since false order claims are removed.
+- **22 and 23 Dec, final evals:** all 40 intents, three times. That is about 650 requests, more than one free day allows. Decided: no billing. The code of the agent and the evals must not change between the runs. About 350 requests in those two days are left for everything else. Then run `pnpm eval --report` and finish `evals/FAILURES.md`.
+- **Database:** the production branch holds test users and orders from local checks. After the deploy, use a separate Neon branch for local work. Delete the test rows in production only after the owner agrees.
+- **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
 - **Phase 8:** G3 live tracking, Hinglish evals, G2 "your usual". All due 22 Dec.
 - **Small ideas for 23-27 Dec:** plus and minus buttons in the cart panel, a list of past orders, more ways to say yes. `docs/EASY_TASKS.md` will hold the full plan, written at the end of 22 Dec.
 
@@ -245,5 +249,12 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | More chat messages than the daily limit, also sent at the same moment or after a new login | 429 `CHAT_LIMIT_REACHED` before the model is asked. The cart, orders and MCP still work. | `chat-limit`, `routes` |
 | Messages that are refused anyway, such as empty ones | They do not count | `routes` |
 | Eval run stopped by the quota, by hand or by a crash | The same command continues it. Changed code or a damaged file is refused. | `evals/test/unfinished` |
+| Model says "order placed" without an order, in English, Hinglish or Hindi, also split over many chunks | The sentence is removed, and Genie says that nothing was ordered | `claims`, `guardrails/genie` |
+| Model ignores its prompt and follows an injected text | No order, no other address, no blocked dish | `guardrails` |
+| All 40 sample requests with a scripted model | Every check passes, and runs that break a rule are reported | `evals/test/all-intents`, `evals/test/report` |
+| Too many test tokens, sign-ups or wrong passwords, also at the same moment | 429 with `Retry-After`. Other addresses and accounts still work, and MCP has no limit. | `rate-limit` |
+| Made-up address header without a proxy | Ignored | `rate-limit` |
+| Login while the database is down | 503, and it does not count as a wrong password | `rate-limit` |
+| Secrets in a password, a search, a token or an unknown tool name | Never in the request log | `request-log` |
 
-Still to cover: too many requests (Phase 7). Headers above 16 KB are refused by Node itself, without a JSON body.
+Headers above 16 KB are refused by Node itself, without a JSON body.

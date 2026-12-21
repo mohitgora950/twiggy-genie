@@ -57,19 +57,19 @@ User message → Genie → MCP → service layer → database:
 
 All of these are code, not prompt text. Paths are in `apps/api/src/` unless they start with `apps/`.
 
-| Rule                                                    | Where                                                                                          | Status  |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------- |
-| No dish with an allergen from the profile or the chat   | `domain/safety.ts`, called by `services/cart.ts` and again by `services/orders.ts`             | Done    |
-| No dish that breaks the diet                            | same as above                                                                                  | Done    |
-| No order from a closed restaurant or another city       | `checkRestaurant` in `services/cart.ts`, repeated in `services/orders.ts`                      | Done    |
-| No order without a valid confirmation id                | `placeOrder` in `services/orders.ts`                                                           | Done    |
-| Ask again above ₹2,000                                  | `isHighValue` in `services/cart.ts`, enforced by `placeOrder`                                  | Done    |
-| Restaurant text never changes the address               | `rejectInjectedAddress` in `services/orders.ts`                                                | Done    |
-| Restaurant text is cleaned and marked as data           | `domain/untrusted.ts`; `services/menu.ts` returns it as `untrusted_text`; search leaves it out | Done    |
-| Allergens in a chat message are found without the model | `findMentionedAllergens` in `domain/allergens.ts`                                              | Done    |
-| Genie orders only after a yes to the current preview    | `apps/web/lib/order-gate.ts`                                                                   | Done    |
-| The user sees total, address and warnings before a yes  | `apps/web/lib/output-check.ts`                                                                 | Done    |
-| Genie never claims an order that did not happen         | `apps/web/lib/output-check.ts`                                                                 | Phase 5 |
+| Rule                                                    | Where                                                                                          | Status |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| No dish with an allergen from the profile or the chat   | `domain/safety.ts`, called by `services/cart.ts` and again by `services/orders.ts`             | Done   |
+| No dish that breaks the diet                            | same as above                                                                                  | Done   |
+| No order from a closed restaurant or another city       | `checkRestaurant` in `services/cart.ts`, repeated in `services/orders.ts`                      | Done   |
+| No order without a valid confirmation id                | `placeOrder` in `services/orders.ts`                                                           | Done   |
+| Ask again above ₹2,000                                  | `isHighValue` in `services/cart.ts`, enforced by `placeOrder`                                  | Done   |
+| Restaurant text never changes the address               | `rejectInjectedAddress` in `services/orders.ts`                                                | Done   |
+| Restaurant text is cleaned and marked as data           | `domain/untrusted.ts`; `services/menu.ts` returns it as `untrusted_text`; search leaves it out | Done   |
+| Allergens in a chat message are found without the model | `findMentionedAllergens` in `domain/allergens.ts`                                              | Done   |
+| Genie orders only after a yes to the current preview    | `apps/web/lib/order-gate.ts`                                                                   | Done   |
+| The user sees total, address and warnings before a yes  | `apps/web/lib/output-check.ts`                                                                 | Done   |
+| Genie never claims an order that did not happen         | `apps/web/lib/claims.ts`, wired in `apps/web/lib/genie.ts`                                     | Done   |
 
 **Allergies stick.** An allergen mentioned in a chat message, or in any search, menu or cart call, is saved on the cart and checked from then on, even after the cart is emptied. Allergens our data does not track are kept too: every response warns about them, and a dish whose name mentions one ("Fish Fry" for a fish allergy) is blocked. Only the user can undo this, with "Stop avoiding" in the cart panel. The model has no tool for it.
 
@@ -314,6 +314,27 @@ When every model stays busy or hits its limit per minute, the user reads "Genie 
 
 **Daily chat limit:** the chat route first calls `POST /api/chat/messages`, which counts the message or refuses it with `CHAT_LIMIT_REACHED`. It counts in one SQL statement, so parallel messages cannot pass the limit. The limit is `CHAT_DAILY_LIMIT`, and the day starts at midnight in India. The cart, orders and the MCP server need no model of ours, so they are never limited.
 
+## Hosting
+
+The API and the MCP server run on Render, the web app on Vercel, the database on Neon. All three are in Singapore. [DEPLOY.md](DEPLOY.md) has the steps.
+
+- **Health check:** `/health` shows the commit that is live. It does not ask the database, because a monitor calls it every 5 minutes and would keep the database awake all day.
+- **Seed on deploy:** every build runs `pnpm seed`, which only adds what is missing and reloads the catalogue.
+- **Restarts:** nothing important is in memory. The simulator picks up unfinished orders when the API starts.
+
+**Limits per minute**, in `apps/api/src/http/rate-limit.ts`. Above them the API answers 429 `TOO_MANY_REQUESTS` with a `Retry-After` header.
+
+| What                               | Limit | Counted per         |
+| ---------------------------------- | ----- | ------------------- |
+| Test tokens, which includes guests | 60    | Address             |
+| Sign-ups                           | 20    | Address             |
+| Wrong passwords                    | 10    | Address and account |
+| MCP server and all other requests  | None  |                     |
+
+They are counted in memory, which is enough for one server. The caller's address is read from a header only when `BEHIND_PROXY` is `true`, because without a proxy anyone could make one up.
+
+**Request log**, in `apps/api/src/http/request-log.ts`: one line of JSON per request with the method, path, status, time, error code and tool name. It never holds headers, bodies, search words or addresses, so no token or password can reach it.
+
 ## Threat model
 
 | Threat                      | Example                                                | Defence                                                                                                                                                   |
@@ -327,7 +348,7 @@ When every model stays busy or hits its limit per minute, the user reads "Genie 
 | Stolen database             | Someone reads the token table                          | Only token hashes and password hashes are stored                                                                                                          |
 | Forged chat history         | A fake preview or a "system" message from the browser  | System messages are dropped; the API checks the id, the cart and the total again                                                                          |
 | Stolen login                | A script on the page tries to read the token           | The token is in an httpOnly, SameSite cookie, and never in a response body                                                                                |
-| Token guessing or spam      | Many login or eval token calls                         | Random tokens, and rate limits in Phase 7                                                                                                                 |
+| Token guessing or spam      | Many login or eval token calls                         | Random tokens, and limits per minute (see [Hosting](#hosting))                                                                                            |
 | Using up the model quota    | One user sends hundreds of chat messages               | 40 chat messages per user and day, counted in the database before the model is asked                                                                      |
 
 **Known limit:** in an outside client such as Claude Desktop, the server cannot see whether a person really said yes. A model there could set `acknowledge_high_value` or an address override by itself. The server still guarantees a matching preview, the allergen and diet rules, and a refusal on the first unacknowledged high-value attempt. In Genie, the [order gate](#the-order-gate) closes this gap.

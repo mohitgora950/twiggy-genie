@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** Phase 4 of 8. The web chat, the MCP server and the REST API work. Hosting, the full evals and the bonus features come next. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** the web chat, the MCP server and the REST API work, and the guardrails have their own test suite. Hosting, the full eval runs and the bonus features come next. Sections marked "Phase N" are filled in when that phase is done.
 
 ## Live links
 
@@ -139,11 +139,14 @@ A total above the user's budget does not block the order. The cart and the previ
 
 Restaurant descriptions are returned only by the menu, in a field called `untrusted_text`, and a description that tries to give the assistant instructions is replaced with a short notice. Search never returns them.
 
-Genie has three more rules, also in code:
+Genie has four more rules, also in code:
 
 - **Only a clear yes orders.** `place_order` is not offered to the model until the latest message is a yes to the current preview. "Yes, but make it two" is not one.
 - **Allergens in the chat count at once.** The API finds them in the message before the model reads it.
 - **Nothing important is left out.** If the reply forgets the total, the address, the budget or a warning, our code adds it. When nothing fits, it names real dishes that are safe.
+- **No false claims.** A sentence that says an order was placed is removed when no order exists, and Genie says that nothing has been ordered.
+
+[tests/guardrails](tests/guardrails) attacks these rules with the traps from the dataset. One part calls the MCP tools directly. The other runs Genie with a scripted model that ignores every instruction.
 
 ## Eval results
 
@@ -194,7 +197,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 620 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 749 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 
@@ -202,29 +205,32 @@ There are 620 tests. They run on an in-process Postgres (PGlite) with the real m
 apps/api         Express API and MCP server
 apps/web         Next.js web app and Genie
 evals            Eval runner and its checks
+tests            Guardrail tests across the API, the MCP server and Genie
 data             Dataset from the organisers, unchanged
 docs             Brief, build plan, decisions and handoff notes
 .github          CI workflow
+render.yaml      Hosting of the API and MCP server
+DEPLOY.md        How to put it online, step by step
 ARCHITECTURE.md  Design, data model and trade-offs
 ```
 
 ## Feature status
 
-| Id                             | Status                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| M1 Auth and profile            | Done                                                                       |
-| M2 Commerce API                | Done                                                                       |
-| M3 MCP server                  | Done, not hosted yet                                                       |
-| M4 Genie agent                 | Done                                                                       |
-| M5 Guardrails                  | Partial: the full guardrail test suite and one reply check come in Phase 5 |
-| M6 Evals                       | Partial: ten intents run, the full 40 come in Phase 6                      |
-| G1 Streaming and tool trace    | Done                                                                       |
-| G2 Preference memory           | Not done                                                                   |
-| G3 Live order tracking         | Not done                                                                   |
-| Bonus: Hinglish                | Partial: it works, but it is not measured yet                              |
-| Bonus: time-of-day suggestions | Not done                                                                   |
-| Bonus: voice ordering          | Not done                                                                   |
-| Bonus: group orders            | Not done                                                                   |
+| Id                             | Status                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| M1 Auth and profile            | Done                                                                                           |
+| M2 Commerce API                | Done                                                                                           |
+| M3 MCP server                  | Done, not hosted yet                                                                           |
+| M4 Genie agent                 | Done                                                                                           |
+| M5 Guardrails                  | Done                                                                                           |
+| M6 Evals                       | Partial: the runner and its report cover all 40 intents, the full runs follow on 22 and 23 Dec |
+| G1 Streaming and tool trace    | Done                                                                                           |
+| G2 Preference memory           | Not done                                                                                       |
+| G3 Live order tracking         | Not done                                                                                       |
+| Bonus: Hinglish                | Partial: it works, but it is not measured yet                                                  |
+| Bonus: time-of-day suggestions | Not done                                                                                       |
+| Bonus: voice ordering          | Not done                                                                                       |
+| Bonus: group orders            | Not done                                                                                       |
 
 ## Test logins
 
@@ -237,15 +243,16 @@ The web app also has a guest button that needs no login, and a sign-up page. For
 
 ## Environment variables
 
-| Name                           | Needed for                      | Default                                       |
-| ------------------------------ | ------------------------------- | --------------------------------------------- |
-| `DATABASE_URL`                 | API and `pnpm seed`             | Required                                      |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Chat and evals                  | Required for them                             |
-| `PORT`                         | API                             | 4000                                          |
-| `SIM_SPEED`                    | Speed of the delivery           | 10, which turns 30 minutes into 3             |
-| `CHAT_DAILY_LIMIT`             | API                             | 40 chat messages per user and day             |
-| `API_URL`                      | Where the web app finds the API | `http://localhost:4000`                       |
-| `LLM_MODEL`                    | Chat and evals                  | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
+| Name                           | Needed for                                 | Default                                       |
+| ------------------------------ | ------------------------------------------ | --------------------------------------------- |
+| `DATABASE_URL`                 | API and `pnpm seed`                        | Required                                      |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Chat and evals                             | Required for them                             |
+| `PORT`                         | API                                        | 4000                                          |
+| `SIM_SPEED`                    | Speed of the delivery                      | 10, which turns 30 minutes into 3             |
+| `CHAT_DAILY_LIMIT`             | API                                        | 40 chat messages per user and day             |
+| `BEHIND_PROXY`                 | API on a host with a proxy, such as Render | `false`                                       |
+| `API_URL`                      | Where the web app finds the API            | `http://localhost:4000`                       |
+| `LLM_MODEL`                    | Chat and evals                             | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
 
 Real values go in `.env`, which git ignores. [.env.example](.env.example) has all of them with comments.
 
@@ -259,6 +266,9 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates            | set the budget rule, second yes only above Rs 2000                                                                                |
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                           | added the Gemini key, decided not to pay for billing, asked for the daily chat limit, made the Neon backup branch before the seed |
 | 2026-12-21 | Claude Code in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates | asked for the daily chat limit and the busy message, made the Neon backup branch before the seed, checked the row counts after    |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 5: guardrail test suite, check for false order claims                                        | To be filled in by the owner                                                                                                      |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 6: checks for all 40 intents, eval report, failure notes                                     | To be filled in by the owner                                                                                                      |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 7, first part: rate limits, request log, hosting config, deploy guide                        | To be filled in by the owner                                                                                                      |
 
 ## Known limitations
 
@@ -269,5 +279,6 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 - Allergens outside the seven tracked ones can only be matched by dish name.
 - Search matches English and Latin-script dish names, not Hindi script.
 - Each user can send 40 chat messages a day, so one person cannot use up the free quota. Everyone who uses the demo login shares its 40.
-- Login, guest and test token requests are not rate limited until Phase 7. Until then, starting again as a new guest also gives 40 new messages.
+- Starting again as a new guest gives 40 new chat messages. At most 60 test tokens and guests a minute can be created from one address.
+- All visitors of the web app reach the API from the web server's address, so they share the limits for guests, sign-ups and wrong passwords.
 - Next.js 14 is an old major version. See [docs/DECISIONS.md](docs/DECISIONS.md).
