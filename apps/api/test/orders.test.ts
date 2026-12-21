@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { confirmations, orders, restaurants } from '../src/db/schema.js';
 import { seed } from '../src/db/seed.js';
+import { isHighValue } from '../src/services/cart.js';
 import { createSimulator } from '../src/services/simulator.js';
 import { createTestApp, createTestClock, createUser, type TestUser } from './helpers/app.js';
 import { pickDish } from './helpers/dataset.js';
@@ -55,8 +56,8 @@ describe('preview', () => {
       tax,
       total: food + 25 + tax,
       address: { text: 'Bengaluru city centre' },
+      budget_exceeded: false,
       requires_extra_confirmation: false,
-      extra_confirmation_reasons: [],
     });
     expect(result.eta_minutes).toBeGreaterThanOrEqual(dish.prep_minutes);
     const minutes = (new Date(result.expires_at).getTime() - Date.now()) / 60_000;
@@ -192,13 +193,32 @@ describe('high value', () => {
     expect((await user.post('/orders', body)).status).toBe(201);
   });
 
-  it("asks again above the user's own budget", async () => {
+  it('does not ask again at exactly ₹2,000 or for a budget alone', async () => {
     const careful = await createUser(app, { budget: 100 });
     await careful.add(cheap.id);
-    const { confirmation_id, extra_confirmation_reasons } = await preview(careful);
-    expect(extra_confirmation_reasons[0]).toContain('budget of ₹100');
+    const { confirmation_id, total, ...rest } = await preview(careful);
 
-    const refused = await careful.post('/orders', { confirmation_id });
+    expect(total).toBeGreaterThan(100);
+    expect(rest).toMatchObject({ budget_exceeded: true, requires_extra_confirmation: false });
+    expect(rest.warnings.join(' ')).toContain(`₹${total} is above the user's budget of ₹100`);
+    expect((await careful.post('/orders', { confirmation_id })).status).toBe(201);
+    expect([isHighValue(2000), isHighValue(2001)]).toEqual([false, true]);
+  });
+
+  it('reports no budget problem without a budget, or within it', async () => {
+    for (const budget of [undefined, 1000]) {
+      const relaxed = await createUser(app, { budget });
+      await relaxed.add(cheap.id);
+      expect((await preview(relaxed)).budget_exceeded).toBe(false);
+    }
+  });
+
+  it('needs the second yes above ₹2,000 even when the budget allows more', async () => {
+    const rich = await createUser(app, { budget: 100_000 });
+    await rich.add(dish.id, { qty: 10 });
+    const { confirmation_id, ...rest } = await preview(rich);
+    expect(rest).toMatchObject({ budget_exceeded: false, requires_extra_confirmation: true });
+    const refused = await rich.post('/orders', { confirmation_id });
     expectError(refused, 409, 'HIGH_VALUE_NEEDS_USER_CONFIRMATION');
   });
 });

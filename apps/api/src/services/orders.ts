@@ -5,7 +5,7 @@ import type { Address } from '../db/schema.js';
 import type { PlaceInput, PreviewInput } from '../domain/commerce.js';
 import { CITY_CENTRES } from '../domain/cities.js';
 import { CANCELLABLE_STATUSES } from '../domain/order-status.js';
-import { priceBreakdown } from '../domain/pricing.js';
+import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
 import { checkNearCity } from '../domain/profile.js';
 import { blocksFor } from '../domain/safety.js';
 import { words } from '../domain/text.js';
@@ -31,7 +31,7 @@ import {
   cartEta,
   cartView,
   checkRestaurant,
-  highValueReasons,
+  isHighValue,
   loadCart,
   type LoadedCart,
 } from './cart.js';
@@ -106,7 +106,6 @@ export async function previewOrder(db: Database, user: User, input: PreviewInput
   const { address, warnings } = await deliveryAddress(db, user, input.address_override);
 
   const cart = cartView(user, loaded);
-  const reasons = highValueReasons(user, cart.total);
   const expiresAt = new Date(Date.now() + CONFIRMATION_LIFETIME_MS);
   const id = await insertConfirmation(db, {
     userId: user.id,
@@ -132,8 +131,8 @@ export async function previewOrder(db: Database, user: User, input: PreviewInput
     total: cart.total,
     address,
     eta_minutes: cartEta(user, loaded, address),
-    requires_extra_confirmation: reasons.length > 0,
-    extra_confirmation_reasons: reasons,
+    budget_exceeded: cart.budget_exceeded,
+    requires_extra_confirmation: isHighValue(cart.total),
     warnings: [...cart.warnings, ...warnings],
   };
 }
@@ -178,9 +177,8 @@ export async function placeOrder(
       throw new AppError(409, 'CART_CHANGED', message);
     }
 
-    const reasons = highValueReasons(user, confirmation.total);
-    if (reasons.length > 0 && !input.acknowledge_high_value) {
-      const message = `${reasons.join(' ')} Ask the user to confirm this amount, then call place_order again with the same confirmation_id and acknowledge_high_value: true.`;
+    if (isHighValue(confirmation.total) && !input.acknowledge_high_value) {
+      const message = `The total ₹${confirmation.total} is above ₹${HIGH_VALUE_LIMIT}. Ask the user to confirm this amount, then call place_order again with the same confirmation_id and acknowledge_high_value: true.`;
       throw new AppError(409, 'HIGH_VALUE_NEEDS_USER_CONFIRMATION', message);
     }
 

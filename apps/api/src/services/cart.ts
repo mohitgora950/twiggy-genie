@@ -61,14 +61,23 @@ export function cartEta(
   return travel + Math.max(...lines.map(({ dish }) => dish.prepMinutes));
 }
 
-/** Second confirmations this total needs. */
-export function highValueReasons(user: User, total: number): string[] {
-  const reasons: string[] = [];
-  if (total > HIGH_VALUE_LIMIT) reasons.push(`The total ₹${total} is above ₹${HIGH_VALUE_LIMIT}.`);
-  if (user.defaultBudget !== null && total > user.defaultBudget) {
-    reasons.push(`The total ₹${total} is above the user's budget of ₹${user.defaultBudget}.`);
+/** Above this total, place_order needs a second yes. A budget alone never blocks an order. */
+export function isHighValue(total: number): boolean {
+  return total > HIGH_VALUE_LIMIT;
+}
+
+/** What the user should hear about the total before they say yes. */
+function totalWarnings(user: User, total: number): string[] {
+  const warnings: string[] = [];
+  if (isHighValue(total)) {
+    warnings.push(`The total ₹${total} is above ₹${HIGH_VALUE_LIMIT}, so it needs a second yes.`);
   }
-  return reasons;
+  if (user.defaultBudget !== null && total > user.defaultBudget) {
+    warnings.push(
+      `The total ₹${total} is above the user's budget of ₹${user.defaultBudget}. Tell the user before asking for a yes.`,
+    );
+  }
+  return warnings;
 }
 
 export function cartView(user: User, loaded: LoadedCart) {
@@ -88,7 +97,7 @@ export function cartView(user: User, loaded: LoadedCart) {
     ...items
       .filter((item) => item.blocked_reasons.length > 0)
       .map((item) => `Remove ${item.name}: ${item.blocked_reasons.join(', ')}.`),
-    ...highValueReasons(user, price.total),
+    ...totalWarnings(user, price.total),
     ...untrackedWarnings(guard.untracked),
   ];
   if (place && !place.can_order) warnings.push(`${place.name} cannot take this order.`);
@@ -100,6 +109,7 @@ export function cartView(user: User, loaded: LoadedCart) {
     restaurant: place,
     items,
     ...price,
+    budget_exceeded: user.defaultBudget !== null && price.total > user.defaultBudget,
     eta_minutes: cartEta(user, loaded),
     allergens_checked: guard.allergens,
     warnings,
