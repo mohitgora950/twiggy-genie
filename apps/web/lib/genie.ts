@@ -12,6 +12,7 @@ import {
   type UIMessageChunk,
 } from 'ai';
 import { callApi } from './api';
+import { claimFilter } from './claims';
 import { DailyQuotaError, ModelBusyError } from './model';
 import { findPendingOrder, isYes, type PendingOrder } from './order-gate';
 import {
@@ -20,12 +21,14 @@ import {
   missingAlternatives,
   missingFromReply,
   missingSecondQuestion,
+  NOTHING_ORDERED,
 } from './output-check';
 import { systemPrompt } from './prompt';
 import { connectMcp, forModel, genieTools } from './tools';
 import {
   isToolError,
   messageText,
+  toolCalls,
   type Cart,
   type GenieMessage,
   type Order,
@@ -82,6 +85,29 @@ function askedForSecondYes(steps: StepResult<ToolSet>[]): boolean {
     );
 }
 
+/**
+ * Whether Genie may say that an order was placed. The order must come from a tool: placed or
+ * looked up in this turn, or placed earlier in this chat with nothing new in the cart since.
+ */
+function orderIsReal(
+  steps: StepResult<ToolSet>[],
+  confirmed: PendingOrder | null,
+  orderedBefore: boolean,
+): boolean {
+  if (resultOf(steps, 'place_order')) return true;
+  // The user just said yes to an order that did not go through. An older one is no proof.
+  if (confirmed) return false;
+  if (resultOf(steps, 'track_order') || resultOf(steps, 'cancel_order')) return true;
+  const isOrdering = resultOf(steps, 'add_to_cart') ?? resultOf(steps, 'preview_order');
+  return orderedBefore && !isOrdering;
+}
+
+function hasOrder(message: GenieMessage): boolean {
+  return toolCalls(message).some(
+    ({ name, output }) => name === 'place_order' && output !== undefined && !isToolError(output),
+  );
+}
+
 async function toModelMessages(
   messages: GenieMessage[],
   tools: ToolSet,
@@ -131,6 +157,7 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
 
   const pending = findPendingOrder(messages);
   const confirmed = pending && isYes(text, pending.total) ? pending : null;
+  const orderedBefore = pending === null && messages.some(hasOrder);
   const tools = genieTools(client, definitions, confirmed);
   const everyday = Object.keys(tools).filter((name) => name !== 'place_order');
   const modelMessages = await toModelMessages(messages, tools, cart);
@@ -171,6 +198,13 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
       });
 
       let reply = '';
+      let openText: string | undefined;
+      const claims = claimFilter(() => orderIsReal(steps, confirmed, orderedBefore));
+      const show = (delta: string) => {
+        if (openText === undefined || delta === '') return;
+        reply += delta;
+        writer.write({ type: 'text-delta', id: openText, delta });
+      };
       let lastError: unknown;
       let failed = false;
       const stream = result.toUIMessageStream<GenieMessage>({
@@ -190,7 +224,15 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
           }
           // Text between tool calls is only a progress note. The last step has the reply.
           if (chunk.type === 'start-step') reply = '';
-          if (chunk.type === 'text-delta') reply += chunk.delta;
+          if (chunk.type === 'text-start') openText = chunk.id;
+          if (chunk.type === 'text-delta') {
+            show(claims.push(chunk.delta));
+            continue;
+          }
+          if (chunk.type === 'text-end') {
+            show(claims.end());
+            openText = undefined;
+          }
           writer.write(chunk);
         }
       } catch (error) {
@@ -199,9 +241,14 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
         lastError = error;
       }
       signal?.throwIfAborted();
+      show(claims.end());
       if (failed) console.error('Genie:', describeError(lastError));
 
       const additions = finishReply(reply, steps, profile, confirmed);
+      if (claims.dropped() && !orderIsReal(steps, confirmed, orderedBefore)) {
+        console.warn('Genie: dropped a claim about an order that does not exist');
+        if (!(confirmed && askedForSecondYes(steps))) additions.unshift(NOTHING_ORDERED);
+      }
       if (additions.length > 0) {
         const id = generateId();
         writer.write({ type: 'text-start', id });

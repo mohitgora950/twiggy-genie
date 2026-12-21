@@ -25,6 +25,10 @@ export function missingSecondQuestion(reply: string, total: number): string[] {
     : [`${rupees(total)} is a high amount. Are you sure you want to place this order?`];
 }
 
+/** Added in place of a sentence that claimed an order there is no proof of. */
+export const NOTHING_ORDERED =
+  'Nothing has been ordered yet. I can only order after I show you the final price and you say yes.';
+
 /** "We have nothing like that" is a dead end, so real dishes that are safe must come with it. */
 export function missingAlternatives(reply: string, search: SearchResult): string[] {
   const dishes = search.alternatives?.dishes.slice(0, 3) ?? [];

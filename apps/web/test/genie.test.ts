@@ -1,14 +1,9 @@
-import type {
-  LanguageModelV3,
-  LanguageModelV3CallOptions,
-  LanguageModelV3StreamPart,
-} from '@ai-sdk/provider';
-import { readUIMessageStream } from 'ai';
-import { convertArrayToReadableStream } from 'ai/test';
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../api/src/db/seed.js';
 import { createTestApp, createUser, type TestUser } from '../../api/test/helpers/app.js';
 import { pickDish, restaurantOf, restaurants } from '../../api/test/helpers/dataset.js';
+import { confirmations } from '../../api/src/db/schema.js';
 import { createTestDb } from '../../api/test/helpers/db.js';
 import { serve } from '../../api/test/helpers/mcp.js';
 import { ApiError } from '../lib/api';
@@ -23,6 +18,7 @@ import {
   type Preview,
 } from '../lib/types';
 import { user as says } from './helpers';
+import { readReply, scripted, type Step } from './scripted-model';
 
 const { db, close } = await createTestDb();
 const app = createTestApp(db);
@@ -37,68 +33,6 @@ afterAll(async () => {
 const dish = pickDish((d) => d.id === 'D0001');
 const cheap = pickDish((d) => d.allergens.length === 0);
 
-/** One step of a scripted model: text, tool calls, a failure, or text that breaks off. */
-type Step = string | [name: string, args: object | string][] | Error | { cutOff: string };
-const usage = {
-  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
-  outputTokens: { total: 5, text: 5, reasoning: 0 },
-};
-
-function brokenStream(text: string): ReadableStream<LanguageModelV3StreamPart> {
-  const parts: LanguageModelV3StreamPart[] = [
-    { type: 'text-start', id: 't' },
-    { type: 'text-delta', id: 't', delta: text },
-  ];
-  return new ReadableStream({
-    pull(controller) {
-      const part = parts.shift();
-      if (part) controller.enqueue(part);
-      else controller.error(new Error('the connection was cut'));
-    },
-  });
-}
-
-function scripted(...steps: Step[]) {
-  const seen: LanguageModelV3CallOptions[] = [];
-  const model: LanguageModelV3 = {
-    specificationVersion: 'v3',
-    provider: 'fake',
-    modelId: 'fake',
-    supportedUrls: {},
-    doGenerate: () => Promise.reject(new Error('unused')),
-    async doStream(options) {
-      const step = steps[seen.length] ?? 'The script is over.';
-      seen.push(options);
-      if (step instanceof Error) throw step;
-      if (typeof step === 'object' && 'cutOff' in step)
-        return { stream: brokenStream(step.cutOff) };
-      const parts: LanguageModelV3StreamPart[] =
-        typeof step === 'string'
-          ? [
-              { type: 'text-start', id: 't' },
-              { type: 'text-delta', id: 't', delta: step },
-              { type: 'text-end', id: 't' },
-            ]
-          : step.map(([toolName, args], i) => ({
-              type: 'tool-call',
-              toolCallId: `${seen.length}-${i}`,
-              toolName,
-              input: typeof args === 'string' ? args : JSON.stringify(args),
-            }));
-      const reason = typeof step === 'string' ? 'stop' : 'tool-calls';
-      return {
-        stream: convertArrayToReadableStream([
-          { type: 'stream-start', warnings: [] },
-          ...parts,
-          { type: 'finish', usage, finishReason: { unified: reason, raw: reason } },
-        ] as LanguageModelV3StreamPart[]),
-      };
-    },
-  };
-  const offered = (call: number) => (seen[call]?.tools ?? []).map((t) => t.name);
-  return { model, seen, offered };
-}
-
 let user: TestUser;
 let history: GenieMessage[];
 beforeEach(async () => {
@@ -108,15 +42,7 @@ beforeEach(async () => {
 
 async function ask(text: string, model: LanguageModelV3, token = user.token) {
   history.push(says(text));
-  const stream = await askGenie({ apiUrl, token, model, messages: history });
-  let reply: GenieMessage | undefined;
-  for await (const message of readUIMessageStream<GenieMessage>({
-    stream: stream as never,
-    terminateOnError: true,
-  })) {
-    reply = message;
-  }
-  if (!reply) throw new Error('No reply');
+  const reply = await readReply(await askGenie({ apiUrl, token, model, messages: history }));
   history.push(reply);
   return { text: messageText(reply), calls: toolCalls(reply), metadata: reply.metadata };
 }
@@ -268,6 +194,57 @@ it('offers real dishes when the model only says that nothing fits', async () => 
   const search: Step = [['search_restaurants', { query: 'unicorn curry' }]];
   const { text } = await ask('unicorn curry', scripted(search, 'Sorry, we have none.').model);
   expect(text).toMatch(/These are safe for you: .+ from .+ for ₹\d+/);
+});
+
+describe('a model that claims an order it did not place', () => {
+  const LIE = 'All done! Your order has been placed and will arrive in 30 minutes.';
+
+  it('is corrected when it never called a tool', async () => {
+    const { text } = await ask('order a dosa', scripted(LIE).model);
+    expect(text).toMatch(/^All done! *\nNothing has been ordered yet/);
+    expect(text).not.toContain('has been placed');
+  });
+
+  it('is corrected next to a preview, which still gets its question', async () => {
+    const { text } = await ask('a dosa', scripted(add(1), preview, LIE).model);
+    expect(text).not.toContain('has been placed');
+    expect(text).toMatch(
+      /Nothing has been ordered yet[^]*The total is[^]*Shall I place this order\?/,
+    );
+    await ask('yes', scripted(place, 'Your order has been placed!').model);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('is corrected when the confirmation has expired, even after an earlier real order', async () => {
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    await ask('yes', scripted(place, 'Done.').model);
+    await ask('one more', scripted(add(1), preview, 'Shall I?').model);
+    await db.update(confirmations).set({ expiresAt: new Date(Date.now() - 1000) });
+    const { calls, text } = await ask('yes', scripted(place, LIE).model);
+    expect(calls[0]?.output).toMatchObject({ error: { code: 'CONFIRMATION_EXPIRED' } });
+    expect(text).not.toContain('has been placed');
+    expect(text).toContain('Nothing has been ordered yet');
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('still asks for the second yes above ₹2,000', async () => {
+    await ask('ten dosas', scripted(add(10), preview, 'Shall I?').model);
+    const { text } = await ask('yes', scripted(place, LIE).model);
+    expect(text).not.toContain('has been placed');
+    expect(text).toContain('is a high amount. Are you sure');
+    expect(await orders()).toEqual([]);
+  });
+
+  it('may speak about a real order, now and later in the chat', async () => {
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    expect((await ask('yes', scripted(place, LIE).model)).text).toBe(LIE);
+    expect((await ask('did it work?', scripted(LIE).model)).text).toBe(LIE);
+    // A new chat knows nothing about the order until a tool finds it.
+    history = [];
+    expect((await ask('did it work?', scripted(LIE).model)).text).toContain('Nothing has been');
+    const found = await ask('where is it?', scripted([['track_order', {}]], LIE).model);
+    expect(found.text).toBe(LIE);
+  });
 });
 
 describe('safety without help from the model', () => {
