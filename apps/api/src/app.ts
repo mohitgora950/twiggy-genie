@@ -3,6 +3,7 @@ import type { Database } from './db/client.js';
 import { notFound } from './errors.js';
 import { errorHandler } from './http/errors.js';
 import { accountRoutes } from './routes/accounts.js';
+import { commerceRoutes } from './routes/commerce.js';
 
 export function createApp(db: Database): Express {
   const app = express();
@@ -12,7 +13,7 @@ export function createApp(db: Database): Express {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
-  app.use('/api', accountRoutes(db));
+  app.use('/api', accountRoutes(db), commerceRoutes(db));
 
   app.use(() => {
     throw notFound('Route');
