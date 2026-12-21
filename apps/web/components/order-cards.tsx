@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
 import { rupees } from '@/lib/client';
+import { isOver, listenToOrder, STAGES } from '@/lib/live-order';
 import type { Item, Order, Preview } from '@/lib/types';
 
 interface Priced {
@@ -76,14 +79,62 @@ export function PreviewCard({ preview }: { preview: Preview }) {
   );
 }
 
-export function OrderCard({ order }: { order: Order }) {
+const clock = (time: string) =>
+  new Date(time).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+/** The stages of the delivery, each with the time it started. */
+function Progress({ order }: { order: Order }) {
+  const times = new Map((order.history ?? []).map(({ status, at }) => [status, at]));
+  const cancelled = order.status === 'CANCELLED';
+  const now = STAGES.find(([status]) => status === order.status)?.[1] ?? 'Cancelled';
+  const cancelledAt = times.get('CANCELLED');
+  return (
+    <div className="rounded-lg bg-leaf-soft px-3 py-2.5 text-sm text-leaf-dark">
+      <p role="status" className="font-semibold">
+        {now}
+        {cancelledAt && ` at ${clock(cancelledAt)}`}
+      </p>
+      {!cancelled && (
+        <ol className="mt-2 space-y-1">
+          {STAGES.map(([status, label]) => {
+            const at = times.get(status);
+            return (
+              <li key={status} className={`flex items-center gap-2 ${at ? '' : 'opacity-60'}`}>
+                <span
+                  aria-hidden="true"
+                  className={`size-2.5 rounded-full border border-leaf ${at ? 'bg-leaf' : ''} ${
+                    status === order.status && !isOver(order) ? 'motion-safe:animate-pulse' : ''
+                  }`}
+                />
+                <span className="flex-1">{label}</span>
+                {at && <span className="tabular-nums">{clock(at)}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {!isOver(order) && order.simulated_arrival_at && (
+        <p className="mt-2">
+          Arrives at about {clock(order.simulated_arrival_at)}. This demo delivers faster than real
+          life.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Stays up to date by itself: the server pushes every new status into this card. */
+export function OrderCard({ order: placed }: { order: Order }) {
+  const [order, setOrder] = useState(placed);
+  useEffect(() => listenToOrder(placed.id, setOrder), [placed.id]);
   return (
     <Card title={`Ordered from ${order.restaurant.name}`} note={`To ${order.address.text}`}>
       <Dishes items={order.items} />
-      <p className="rounded-lg bg-leaf-soft px-3 py-2 text-sm text-leaf-dark">
-        {rupees(order.total)}, arriving in about {order.eta_minutes} minutes. Ask “where is my
-        order?” at any time.
+      <p className="flex justify-between border-t border-line pt-1.5 font-bold tabular-nums">
+        <span>Total</span>
+        <span>{rupees(order.total)}</span>
       </p>
+      <Progress order={order} />
     </Card>
   );
 }

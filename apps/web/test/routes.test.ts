@@ -12,7 +12,9 @@ import { POST as signup } from '../app/api/auth/signup/route';
 import { DELETE as clearAllergens } from '../app/api/cart/allergens/route';
 import { GET as cart } from '../app/api/cart/route';
 import { POST as chat } from '../app/api/chat/route';
+import { GET as orderEvents } from '../app/api/orders/[id]/events/route';
 import { PATCH as updateMe } from '../app/api/me/route';
+import { callApi } from '../lib/api';
 import { user as says } from './helpers';
 
 const cookies = vi.hoisted(() => new Map<string, { value: string; httpOnly?: boolean }>());
@@ -130,12 +132,50 @@ describe('login', () => {
   });
 });
 
+const events = (id: string, signal?: AbortSignal) =>
+  orderEvents(new Request('http://web.test', { signal }), { params: { id } });
+
+describe('order events', () => {
+  beforeEach(() => guest());
+  const asUser = (method: string, path: string, body?: unknown) =>
+    callApi<{ preview: { confirmation_id: string }; order: { id: string } }>(
+      new URL('/', server.url).href,
+      path,
+      {
+        method: method as 'POST',
+        token: cookies.get(COOKIE)?.value,
+        body,
+      },
+    );
+
+  it('passes the live order on, without the token', async () => {
+    await asUser('POST', '/cart/items', { dish_id: 'D0001' });
+    const { preview } = await asUser('POST', '/orders/preview');
+    const { order } = await asUser('POST', '/orders', { confirmation_id: preview.confirmation_id });
+    const response = await events(order.id);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    // The order ends here, so the stream ends too.
+    await asUser('POST', `/orders/${order.id}/cancel`);
+    const text = await response.text();
+    expect(text).toMatch(/^data: .*"status":"PLACED"[^]*data: .*"status":"CANCELLED"/);
+    expect(text).not.toContain(cookies.get(COOKIE)?.value);
+  });
+
+  it('refuses an unknown order, and says so when the API is down', async () => {
+    expect(await errorOf(await events('nope'))).toEqual([404, 'NOT_FOUND']);
+    expect(await errorOf(await events('../../me'))).toEqual([404, 'NOT_FOUND']);
+    vi.stubEnv('API_URL', 'http://127.0.0.1:9');
+    expect(await errorOf(await events('nope'))).toEqual([503, 'API_UNAVAILABLE']);
+  });
+});
+
 describe('without a valid login', () => {
   const routes = {
     chat: () => chat(request({ messages: [says('hi')] })),
     cart: () => cart(),
     allergens: () => clearAllergens(),
     me: () => updateMe(request({ name: 'x' })),
+    'order events': () => events('any'),
   };
 
   it.each(Object.entries(routes))('%s answers 401', async (_, call) => {

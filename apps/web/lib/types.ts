@@ -61,6 +61,10 @@ export interface Order extends Price {
   items: Item[];
   address: { text: string };
   eta_minutes: number;
+  placed_at: string;
+  /** When it arrives in this demo, which delivers faster than real life. */
+  simulated_arrival_at: string;
+  history: { status: string; at: string }[];
 }
 
 export interface SearchResult {
