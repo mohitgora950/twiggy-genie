@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { confirmations, orders, restaurants } from '../src/db/schema.js';
 import { seed } from '../src/db/seed.js';
+import { consumeConfirmation } from '../src/repositories/confirmations.js';
 import { isHighValue } from '../src/services/cart.js';
 import { createSimulator } from '../src/services/simulator.js';
 import { createTestApp, createTestClock, createUser, type TestUser } from './helpers/app.js';
@@ -152,6 +153,20 @@ describe('place', () => {
     // Back to the cart that was previewed, so the same id is right again.
     await user.patch(`/cart/items/${cheap.id}`, { quantity: 1 });
     expect((await user.post('/orders', { confirmation_id })).status).toBe(201);
+  });
+
+  // The cart lock already stops double clicks. This is the second layer, tested alone.
+  it('lets only one caller use up a confirmation', async () => {
+    await user.add(cheap.id);
+    const { confirmation_id } = await preview();
+    const [row] = await db
+      .select()
+      .from(confirmations)
+      .where(eq(confirmations.id, confirmation_id));
+    if (!row) throw new Error('No confirmation');
+    const consume = () => consumeConfirmation(db, row.userId, row.id);
+
+    expect((await Promise.all([consume(), consume(), consume()])).filter(Boolean)).toHaveLength(1);
   });
 
   it('creates one order when it is called five times at once', async () => {
