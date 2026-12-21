@@ -85,9 +85,21 @@ function fastest(dishes: DishView[]): number | null {
 }
 
 /** Says honestly why nothing matched, so the agent does not have to guess. */
-function explainNoResults(input: SearchInput, city: string, scope: Option[]): string {
+function explainNoResults(
+  input: SearchInput,
+  city: string,
+  scope: Option[],
+  restaurants: Restaurant[],
+): string {
   const orderable = scope.filter(({ restaurant }) => restaurant.isOpen);
-  if (scope.length === 0) return `Nothing in ${city} matches this search.`;
+  if (scope.length === 0) {
+    const wanted = readSearchText(input.cuisine ?? '').words;
+    const cuisines = [...new Set(restaurants.filter((r) => r.isOpen).map((r) => r.cuisine))].sort();
+    const isSold = cuisines.some((cuisine) => matchesAllWords(wanted, cuisine));
+    // Without this list an assistant offers cuisines that the city does not have.
+    const known = isSold ? '' : ` The only cuisines in ${city} are ${cuisines.join(', ')}.`;
+    return `Nothing in ${city} matches this search.${known}`;
+  }
   if (orderable.length === 0) return 'Every match is at a restaurant that is closed.';
 
   const safe = orderable.filter(({ dish }) => dish.safe_for_you);
@@ -231,7 +243,7 @@ export async function searchRestaurants(db: Database, user: User, input: SearchI
     city,
     match: scope.match,
     note: empty
-      ? explainNoResults(input, city, inCuisine)
+      ? explainNoResults(input, city, inCuisine, catalogue.restaurants)
       : await describeMatch(db, scope.match, input, city),
     total_matches: results.length,
     restaurants: results.slice(0, input.limit),

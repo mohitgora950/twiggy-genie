@@ -190,6 +190,13 @@ describe('sample requests', () => {
     },
   );
 
+  it('names the cuisines a city really has when the wanted one is missing', async () => {
+    const { note } = await search({ city: 'Hyderabad' }, { cuisine: 'Chinese' });
+    const real = restaurants.filter((r) => r.city === 'Hyderabad' && r.is_open);
+    for (const { cuisine } of real) expect(note).toContain(cuisine);
+    expect(note).not.toContain('Chinese');
+  });
+
   it('offers a slightly dearer match before a different dish', async () => {
     const { alternatives, note } = await search(
       { city: 'Chennai' },
