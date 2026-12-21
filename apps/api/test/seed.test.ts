@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './helpers/app.js';
 import { dishes, restaurants, users } from '../src/db/schema.js';
 import { DEMO_USER, seed } from '../src/db/seed.js';
 import { createTestDb } from './helpers/db.js';
@@ -41,7 +41,7 @@ describe('seed', () => {
 
   it('creates a demo user who can log in', async () => {
     const { email, password } = DEMO_USER;
-    const res = await request(createApp(db)).post('/api/auth/login').send({ email, password });
+    const res = await request(createTestApp(db)).post('/api/auth/login').send({ email, password });
 
     expect(res.status).toBe(200);
   });

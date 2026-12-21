@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './helpers/app.js';
 import { apiTokens } from '../src/db/schema.js';
 import { hashToken } from '../src/repositories/tokens.js';
 import { createTestDb } from './helpers/db.js';
 
 const { db, close } = await createTestDb();
-const app = createApp(db);
+const app = createTestApp(db);
 afterAll(close);
 
 const profile = { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 };

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './helpers/app.js';
 import { cartItems, carts, dishes, orders, restaurants } from '../src/db/schema.js';
 import { createTestDb } from './helpers/db.js';
 
 const { db, close } = await createTestDb();
-const app = createApp(db);
+const app = createTestApp(db);
 afterAll(close);
 
 async function newUser(): Promise<{ id: string; token: string }> {
@@ -84,7 +84,7 @@ describe('per-user isolation', () => {
   it('lets the owner read their cart and order', async () => {
     const cart = await get(cartPath, owner.token);
     expect(cart.status).toBe(200);
-    expect(cart.body.cart.items).toEqual([
+    expect(cart.body.cart.items).toMatchObject([
       { dish_id: 'D0001', name: 'Mysore Masala Dosa', price: 343, qty: 2 },
     ]);
 

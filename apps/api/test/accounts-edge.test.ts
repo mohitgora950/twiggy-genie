@@ -2,12 +2,12 @@ import { createServer, type Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './helpers/app.js';
 import { connect } from '../src/db/client.js';
 import { createTestDb } from './helpers/db.js';
 
 const { db, close } = await createTestDb();
-const app = createApp(db);
+const app = createTestApp(db);
 afterAll(close);
 
 const profile = { diet: 'veg', allergens: ['peanut'], city: 'Pune', budget: 500 };
@@ -139,7 +139,7 @@ describe('database problems', () => {
 
   async function tokenRequest(port: number) {
     const { db: broken } = connect(`postgresql://u:p@127.0.0.1:${port}/x`, { timeoutMs: 300 });
-    const brokenApp = createApp(broken);
+    const brokenApp = createTestApp(broken);
     expect((await request(brokenApp).get('/health')).status).toBe(200);
     return request(brokenApp).post('/api/eval/token').send(profile);
   }

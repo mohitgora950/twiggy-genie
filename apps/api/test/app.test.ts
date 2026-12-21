@@ -1,10 +1,10 @@
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './helpers/app.js';
 import { createTestDb } from './helpers/db.js';
 
 const { db, close } = await createTestDb();
-const app = createApp(db);
+const app = createTestApp(db);
 afterAll(close);
 
 describe('app', () => {
