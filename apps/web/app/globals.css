@@ -35,7 +35,7 @@
   @apply rounded-2xl border border-line bg-white;
 }
 @utility button-primary {
-  @apply rounded-full bg-leaf px-5 py-2.5 font-semibold text-white transition-colors hover:bg-leaf-dark disabled:opacity-50;
+  @apply shrink-0 rounded-full bg-leaf px-5 py-2.5 font-semibold whitespace-nowrap text-white transition-colors hover:bg-leaf-dark disabled:opacity-50;
 }
 @utility button-quiet {
   @apply rounded-full border border-line bg-white px-5 py-2.5 font-semibold transition-colors hover:border-leaf hover:text-leaf disabled:opacity-50;

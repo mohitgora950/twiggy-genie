@@ -19,7 +19,11 @@ const IDEAS = [
   'Biryani, but I am allergic to dairy',
 ];
 
-const transport = new DefaultChatTransport<GenieMessage>({ api: '/api/chat' });
+const transport = new DefaultChatTransport<GenieMessage>({
+  api: '/api/chat',
+  // Genie reads no more than this, so a long chat does not make every request bigger.
+  prepareSendMessagesRequest: ({ messages }) => ({ body: { messages: messages.slice(-40) } }),
+});
 
 function finishedCalls(messages: GenieMessage[]): number {
   return messages.flatMap(toolCalls).filter((call) => call.output !== undefined).length;
