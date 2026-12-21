@@ -1,8 +1,11 @@
 import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { connect } from './db/client.js';
 
-const port = Number(process.env.PORT ?? 4000);
+const config = loadConfig();
+const { db } = connect(config.DATABASE_URL);
 
-createApp().listen(port, (error) => {
+createApp(db).listen(config.PORT, (error) => {
   if (error) throw error;
-  console.log(`Twiggy API listening on http://localhost:${port}`);
+  console.log(`Twiggy API listening on http://localhost:${config.PORT}`);
 });
