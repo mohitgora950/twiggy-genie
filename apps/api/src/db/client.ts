@@ -10,8 +10,15 @@ export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
-export function connect(connectionString: string) {
-  const pool = new pg.Pool({ connectionString });
+/** A sleeping Neon database wakes in a few seconds; after this we stop waiting. */
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+export function connect(connectionString: string, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const pool = new pg.Pool({
+    connectionString,
+    connectionTimeoutMillis: timeoutMs,
+    query_timeout: timeoutMs,
+  });
   // Neon closes idle connections; without a listener that would crash the process.
   pool.on('error', (error) => console.error('Idle database connection failed:', error.message));
   const db = drizzle(pool, { schema });
