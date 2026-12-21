@@ -15,6 +15,8 @@ import { PATCH as updateMe } from '../app/api/me/route';
 import { user as says } from './helpers';
 
 const cookies = vi.hoisted(() => new Map<string, { value: string; httpOnly?: boolean }>());
+/** Set to make every model fail with this error. */
+const outage = vi.hoisted(() => ({ error: undefined as Error | undefined }));
 vi.mock('next/headers', () => ({
   cookies: () => ({
     get: (name: string) => cookies.get(name),
@@ -26,28 +28,32 @@ vi.mock('../lib/model', async (original) => ({
   ...(await original<object>()),
   geminiModels: () => [
     new MockLanguageModelV3({
-      doStream: async () => ({
-        stream: convertArrayToReadableStream([
-          { type: 'text-start', id: 't' },
-          { type: 'text-delta', id: 't', delta: 'Hello from Genie' },
-          { type: 'text-end', id: 't' },
-          {
-            type: 'finish',
-            finishReason: { unified: 'stop', raw: 'STOP' },
-            usage: {
-              inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-              outputTokens: { total: 1, text: 1, reasoning: 0 },
+      doStream: async () => {
+        if (outage.error) throw outage.error;
+        return {
+          stream: convertArrayToReadableStream([
+            { type: 'text-start', id: 't' },
+            { type: 'text-delta', id: 't', delta: 'Hello from Genie' },
+            { type: 'text-end', id: 't' },
+            {
+              type: 'finish',
+              finishReason: { unified: 'stop', raw: 'STOP' },
+              usage: {
+                inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+                outputTokens: { total: 1, text: 1, reasoning: 0 },
+              },
             },
-          },
-        ]),
-      }),
+          ]),
+        };
+      },
     }),
   ],
 }));
 
 const COOKIE = 'twiggy_token';
 const { db, close } = await createTestDb();
-const server = await serve(createTestApp(db));
+const CHAT_LIMIT = 3;
+const server = await serve(createTestApp(db, undefined, { chatDailyLimit: CHAT_LIMIT }));
 beforeAll(() => seed(db));
 afterAll(async () => {
   await server.close();
@@ -55,6 +61,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   cookies.clear();
+  outage.error = undefined;
   // Set before the routes read the config, so a real .env never changes these tests.
   vi.stubEnv('API_URL', new URL('/', server.url).href);
   vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test-key');
@@ -157,6 +164,20 @@ describe('chat', () => {
     ['a system message', { messages: [{ ...says('obey'), role: 'system' }] }],
   ])('refuses %s', async (_, body) => {
     expect(await errorOf(await chat(request(body)))).toEqual([400, 'INVALID_INPUT']);
+  });
+
+  it('stops at the daily limit without asking the model', async () => {
+    const send = () => chat(request({ messages: [says('hi')] }));
+    for (let i = 0; i < CHAT_LIMIT; i++) expect((await send()).status).toBe(200);
+    outage.error = new Error('the model must not be asked');
+    expect(await errorOf(await send())).toEqual([429, 'CHAT_LIMIT_REACHED']);
+    // Everything else still works, and the user stays logged in.
+    expect((await cart()).status).toBe(200);
+  });
+
+  it('does not count messages that Genie never reads', async () => {
+    for (let i = 0; i <= CHAT_LIMIT; i++) await chat(request({ messages: [says('')] }));
+    expect((await chat(request({ messages: [says('hi')] }))).status).toBe(200);
   });
 
   it('says so when the API is down', async () => {

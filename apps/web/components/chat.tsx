@@ -4,7 +4,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { chatError, rupees, send } from '@/lib/client';
+import { chatError, isChatLimit, rupees, send } from '@/lib/client';
 import { findPendingOrder } from '@/lib/order-gate';
 import { toolCalls, type Cart, type GenieMessage, type Profile } from '@/lib/types';
 import { CartPanel } from './cart-panel';
@@ -192,10 +192,12 @@ export function Chat({ profile }: { profile: Profile }) {
               )}
               {error && (
                 <div role="alert" className="card flex flex-wrap items-center gap-3 p-4">
-                  <p className="flex-1 text-chilli">{chatError(error)}</p>
-                  <button type="button" className="button-quiet" onClick={retry}>
-                    Try again
-                  </button>
+                  <p className="flex-1">{chatError(error)}</p>
+                  {!isChatLimit(error) && (
+                    <button type="button" className="button-quiet" onClick={retry}>
+                      Try again
+                    </button>
+                  )}
                 </div>
               )}
               <div ref={end} />
