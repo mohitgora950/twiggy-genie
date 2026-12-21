@@ -139,6 +139,10 @@ importers:
       zod:
         specifier: ^3.25.76
         version: 3.25.76
+    devDependencies:
+      prettier:
+        specifier: ^3.10.3
+        version: 3.10.3
 
 packages:
 

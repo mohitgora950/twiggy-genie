@@ -13,12 +13,12 @@ export interface Result {
 }
 
 /** What was measured while one intent ran. */
-interface Measured {
+export interface Measured {
   waitedMs: number;
   retries: Record<string, number>;
 }
 
-interface Run extends Measured {
+export interface Run extends Measured {
   code: string;
   started: string;
   /** How many times the command was started for this run. */
