@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** Phase 2 of 8. Search, menus, carts, orders and the delivery simulator work over REST. The MCP server and the chat come next. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** Phase 3 of 8. You can search, order and track over REST or from any MCP client. The web chat comes next. Sections marked "Phase N" are filled in when that phase is done.
 
 ## Live links
 
@@ -14,7 +14,9 @@ Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server t
 
 ## Screenshot
 
-Phase 4.
+An order placed through MCP Inspector. The web app follows in Phase 4.
+
+![MCP Inspector showing the 8 tools and a placed order](docs/images/mcp-inspector-order.png)
 
 ## Features
 
@@ -39,7 +41,7 @@ The REST API and the MCP server share one service layer, which holds all the saf
 
 | Part    | In use now                                                                   | Planned                         |
 | ------- | ---------------------------------------------------------------------------- | ------------------------------- |
-| API     | TypeScript, Express, Zod, Drizzle, Postgres (Neon)                           | MCP TypeScript SDK              |
+| API     | TypeScript, Express, Zod, Drizzle, Postgres (Neon), MCP TypeScript SDK       |                                 |
 | Web     | Next.js 14, React                                                            | Tailwind, Vercel AI SDK, Gemini |
 | Tooling | pnpm workspaces, Vitest, Supertest, PGlite, ESLint, Prettier, GitHub Actions |                                 |
 
@@ -84,22 +86,24 @@ The response is `{"token":"..."}`. Send it as `Authorization: Bearer <token>`.
 
 ## Connect an MCP client
 
-Phase 3, with steps for MCP Inspector and Claude Desktop.
+The endpoint is `http://localhost:4000/mcp` (Streamable HTTP). Send your token with every request as `Authorization: Bearer <token>`.
+
+[docs/MCP_CLIENT_SETUP.md](docs/MCP_CLIENT_SETUP.md) has the exact steps for MCP Inspector and Claude Desktop.
 
 ## MCP tools
 
-These names are fixed by the brief. The exact inputs and outputs are added in Phase 3.
+To order: search, add to the cart, preview, get a yes from the user, then place.
 
-| Tool                 | Input                  | Output                                            |
-| -------------------- | ---------------------- | ------------------------------------------------- |
-| `search_restaurants` | Filters                | Restaurants with ETA and open status              |
-| `get_menu`           | Restaurant id, filters | Dishes, each marked safe or blocked for this user |
-| `add_to_cart`        | Dish id, quantity      | Updated cart                                      |
-| `view_cart`          | None                   | Current cart                                      |
-| `preview_order`      | Optional address       | Totals, ETA, warnings and a confirmation id       |
-| `place_order`        | Confirmation id        | Order id and ETA                                  |
-| `track_order`        | Order id               | Current status                                    |
-| `cancel_order`       | Order id               | Cancelled order                                   |
+| Tool                 | Input                                                                                                                                                                | Output                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `search_restaurants` | All optional: `query`, `cuisine`, `city`, `veg_only`, `max_price`, `max_eta`, `min_rating`, `spice_min`, `spice_max`, `open_now`, `sort`, `limit`, `extra_allergens` | `restaurants` with ETA, open status and safe `top_matches`; `note` and `alternatives` when nothing fits                             |
+| `get_menu`           | `restaurant_id`; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                 | `restaurant` and `dishes`, each with `safe_for_you` and `blocked_reasons`                                                           |
+| `add_to_cart`        | `dish_id`; optional `quantity` (0 to 20), `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                 | Updated cart. `mode: "set"` changes a quantity, and 0 removes the dish.                                                             |
+| `view_cart`          | None                                                                                                                                                                 | `items`, price breakdown, `budget_exceeded`, `eta_minutes`, `warnings`                                                              |
+| `preview_order`      | Optional `address_override`                                                                                                                                          | `confirmation_id`, `expires_at`, items, price breakdown, address, ETA, `budget_exceeded`, `requires_extra_confirmation`, `warnings` |
+| `place_order`        | `confirmation_id`; `acknowledge_high_value` for totals above ₹2,000                                                                                                  | The order: `id`, `status`, items, price breakdown, address, ETA                                                                     |
+| `track_order`        | Optional `order_id`; the latest order without it                                                                                                                     | The order with its `history`                                                                                                        |
+| `cancel_order`       | `order_id`                                                                                                                                                           | The cancelled order. Works only before the kitchen starts.                                                                          |
 
 ## Guardrails
 
@@ -112,12 +116,14 @@ These are enforced in the service layer, so no client or language model can skip
 | No order from a restaurant with `is_open: false`                                | `RESTAURANT_CLOSED`                                                                 |
 | No order from another city                                                      | `OUT_OF_CITY`                                                                       |
 | One restaurant per cart, unless the user agrees to replace it                   | `DIFFERENT_RESTAURANT`                                                              |
-| At most 20 of one dish                                                          | `QTY_LIMIT`                                                                         |
+| At most 20 of one dish                                                          | `QUANTITY_LIMIT`                                                                    |
 | No order without a valid, unexpired, unused confirmation id for this exact cart | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED` |
-| A second yes above ₹2,000 or above the user's budget                            | `HIGH_VALUE_NEEDS_USER_CONFIRMATION`                                                |
+| A second yes above ₹2,000                                                       | `HIGH_VALUE_NEEDS_USER_CONFIRMATION`                                                |
 | No delivery address taken from a restaurant's description                       | `ADDRESS_NOT_ALLOWED`                                                               |
 
-Restaurant descriptions are returned only by the menu, in a field called `untrusted_text`. Search never returns them.
+A total above the user's budget does not block the order. The cart and the preview return `budget_exceeded: true` and a warning, and the tool tells the assistant to mention it before asking for a yes.
+
+Restaurant descriptions are returned only by the menu, in a field called `untrusted_text`, and a description that tries to give the assistant instructions is replaced with a short notice. Search never returns them.
 
 ## Eval results
 
@@ -131,12 +137,12 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 292 tests. They run on an in-process Postgres (PGlite) with the real migrations, so they need no database or `.env`.
+There are 361 tests. They run on an in-process Postgres (PGlite) with the real migrations, so they need no database or `.env`.
 
 ## Project structure
 
 ```
-apps/api         Express API (later also the MCP server)
+apps/api         Express API and MCP server
 apps/web         Next.js web app
 data             Dataset from the organisers, unchanged
 docs             Brief, build plan, decisions and handoff notes
@@ -150,7 +156,7 @@ ARCHITECTURE.md  Design, data model and trade-offs
 | ------------------------------ | ---------------------------------------------------------------------------- |
 | M1 Auth and profile            | Done in the API, web pages come in Phase 4                                   |
 | M2 Commerce API                | Done                                                                         |
-| M3 MCP server                  | Not done                                                                     |
+| M3 MCP server                  | Done, not hosted yet                                                         |
 | M4 Genie agent                 | Not done                                                                     |
 | M5 Guardrails                  | Partial: the service rules are done, the agent checks come in Phases 4 and 5 |
 | M6 Evals                       | Not done                                                                     |
@@ -173,19 +179,21 @@ To make your own user, call `POST /api/auth/signup`. For automated tests, use th
 
 ## Environment variables
 
-[.env.example](.env.example) lists every variable and the phase that starts using it. `DATABASE_URL` is required, `PORT` defaults to 4000 and `SIM_SPEED` to 60; the others are not read yet. Real values go in `.env`, which git ignores.
+[.env.example](.env.example) lists every variable and the phase that starts using it. `DATABASE_URL` is required, `PORT` defaults to 4000 and `SIM_SPEED` to 10, which turns a 30 minute delivery into 3 minutes; the others are not read yet. Real values go in `.env`, which git ignores.
 
 ## AI usage log
 
-| Date       | Tool                                             | Used for                                                                               | Checked or changed by me     |
-| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------- |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents               | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                   | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates | To be filled in by the owner |
+| Date       | Tool                                             | Used for                                                                                | Checked or changed by me     |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------- |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                    | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates  | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates | To be filled in by the owner |
 
 ## Known limitations
 
-- You can order over REST only; the MCP server and the chat are not built yet.
+- The web chat is not built yet. Order over REST or from an MCP client.
+- In another assistant, such as Claude Desktop, the server cannot see whether a person really said yes. It can only make sure that this exact cart was previewed first.
 - Allergens outside the seven tracked ones can only be matched by dish name.
 - Search matches English and Latin-script dish names, not Hindi script.
 - Login and test token requests are not rate limited until Phase 7.
