@@ -301,9 +301,16 @@ describe('safety without help from the model', () => {
 
 describe('when something breaks', () => {
   const busy = new ModelBusyError(new Error('429'));
+  const BUSY = 'Genie is busy, try again in a minute.';
 
   it('says so when the model is busy', async () => {
-    await expect(ask('a dosa', scripted(busy).model)).rejects.toThrow('very busy');
+    await expect(ask('a dosa', scripted(busy).model)).rejects.toThrow(BUSY);
+  });
+
+  it('keeps the cart when the quota runs out in the middle of a turn', async () => {
+    await expect(ask('a dosa', scripted(add(1), busy).model)).rejects.toThrow(BUSY);
+    expect((await user.get('/cart')).body.cart.items).toHaveLength(1);
+    expect(await orders()).toHaveLength(0);
   });
 
   it('never leaks the reason for another failure', async () => {

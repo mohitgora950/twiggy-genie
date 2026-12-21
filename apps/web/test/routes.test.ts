@@ -1,3 +1,4 @@
+import { APICallError } from '@ai-sdk/provider';
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seed } from '../../api/src/db/seed.js';
@@ -178,6 +179,28 @@ describe('chat', () => {
   it('does not count messages that Genie never reads', async () => {
     for (let i = 0; i <= CHAT_LIMIT; i++) await chat(request({ messages: [says('')] }));
     expect((await chat(request({ messages: [says('hi')] }))).status).toBe(200);
+  });
+
+  it.each(['PerDay', 'PerMinute'])('stays friendly when the %s quota is used up', async (quota) => {
+    const reason = {
+      code: 429,
+      message: 'You exceeded your current quota, please check your plan and billing details.',
+      status: 'RESOURCE_EXHAUSTED',
+      details: [
+        { violations: [{ quotaId: `GenerateRequests${quota}PerProjectPerModel-FreeTier` }] },
+        { retryDelay: '59s' },
+      ],
+    };
+    outage.error = new APICallError({
+      message: reason.message,
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/x?key=test-key',
+      requestBodyValues: {},
+      statusCode: 429,
+      responseBody: JSON.stringify({ error: reason }),
+    });
+    const answer = await (await chat(request({ messages: [says('hi')] }))).text();
+    expect(answer).toContain('"errorText":"Genie is busy, try again in a minute."');
+    expect(answer).not.toMatch(/quota|billing|RESOURCE|429|googleapis|test-key/i);
   });
 
   it('says so when the API is down', async () => {

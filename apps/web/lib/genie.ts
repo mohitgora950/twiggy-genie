@@ -106,9 +106,7 @@ async function toModelMessages(
 }
 
 export function errorText(error: unknown): string {
-  if (error instanceof ModelBusyError) {
-    return 'Genie is very busy right now. Please try again in a minute.';
-  }
+  if (error instanceof ModelBusyError) return 'Genie is busy, try again in a minute.';
   return 'Something went wrong on our side. Please try again.';
 }
 
