@@ -13,6 +13,7 @@ import {
 } from '../domain/commerce.js';
 import { notFound, notInCart } from '../errors.js';
 import { getAuth, requireAuth } from '../http/auth.js';
+import { sendEvents } from '../http/events.js';
 import { readQuery } from '../http/query.js';
 import {
   addToCart,
@@ -25,6 +26,7 @@ import {
 import { getMenu } from '../services/menu.js';
 import {
   cancelOrder,
+  followOrder,
   getOrder,
   getRecentOrders,
   placeOrder,
@@ -105,6 +107,14 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
 
   router.get('/orders/:id', auth, async (req, res) => {
     res.json({ order: await getOrder(db, simulator, getAuth(res).user, req.params.id) });
+  });
+
+  // Server-sent events: the browser is told about every new status, and never has to ask.
+  router.get('/orders/:id/events', auth, async (req, res) => {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    const { user } = getAuth(res);
+    await sendEvents(res, followOrder(db, simulator, user, req.params.id, gone.signal));
   });
 
   router.post('/orders/:id/cancel', auth, async (req, res) => {

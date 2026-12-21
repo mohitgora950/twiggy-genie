@@ -4,7 +4,7 @@ import type { Database } from '../db/client.js';
 import type { Address } from '../db/schema.js';
 import type { PlaceInput, PreviewInput } from '../domain/commerce.js';
 import { CITY_CENTRES, parseCity } from '../domain/cities.js';
-import { CANCELLABLE_STATUSES } from '../domain/order-status.js';
+import { CANCELLABLE_STATUSES, nextStage } from '../domain/order-status.js';
 import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
 import { checkNearCity } from '../domain/profile.js';
 import { blocksFor } from '../domain/safety.js';
@@ -253,6 +253,42 @@ export async function getLatestOrder(db: Database, simulator: Simulator, user: U
   return getOrder(db, simulator, user, latest.id);
 }
 
+/**
+ * The order as it is now, and again after every change, until it is delivered or cancelled.
+ * Nothing is polled: the simulator and a cancel wake this up.
+ */
+export async function* followOrder(
+  db: Database,
+  simulator: Simulator,
+  user: User,
+  orderId: unknown,
+  signal: AbortSignal,
+) {
+  let changed = false;
+  let wake = () => {};
+  const notice = () => {
+    changed = true;
+    wake();
+  };
+  // Before the first read, so a change in between is not missed.
+  const stop = simulator.subscribe(String(orderId).toLowerCase(), notice);
+  signal.addEventListener('abort', notice);
+  try {
+    while (!signal.aborted) {
+      changed = false;
+      const order = await getOrder(db, simulator, user, orderId);
+      yield order;
+      if (!nextStage(order.status)) return;
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+        if (changed) resolve();
+      });
+    }
+  } finally {
+    stop();
+  }
+}
+
 export async function getRecentOrders(db: Database, simulator: Simulator, user: User) {
   const orders = await listOrders(db, user.id, RECENT_ORDERS);
   return orders.map((order) => orderView(order, simulator));
@@ -266,7 +302,7 @@ export async function cancelOrder(
   orderId: unknown,
 ) {
   const { id } = await getOrder(db, simulator, user, orderId);
-  await moveOrder(db, id, CANCELLABLE_STATUSES, 'CANCELLED');
+  if (await moveOrder(db, id, CANCELLABLE_STATUSES, 'CANCELLED')) simulator.announce(id);
   const order = await getOrder(db, simulator, user, id);
   if (order.status !== 'CANCELLED') {
     const message = `This order is ${order.status} and can no longer be cancelled.`;

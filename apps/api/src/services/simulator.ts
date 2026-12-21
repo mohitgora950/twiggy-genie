@@ -29,6 +29,10 @@ export interface Simulator {
   /** Real minutes for an ETA at this speed. */
   realMinutes(etaMinutes: number): number;
   watch(order: WatchedOrder): void;
+  /** Calls the listener after every status change of one order, until it is stopped. */
+  subscribe(orderId: string, listener: () => void): () => void;
+  /** Tells the listeners that an order changed. */
+  announce(orderId: string): void;
   resume(): Promise<void>;
 }
 
@@ -40,6 +44,22 @@ export function createSimulator(
   db: Database,
   { speed, clock = systemClock }: { speed: number; clock?: Clock },
 ): Simulator {
+  /** In memory, like the timers: there is one server. */
+  const listeners = new Map<string, Set<() => void>>();
+
+  function subscribe(orderId: string, listener: () => void): () => void {
+    const all = listeners.get(orderId) ?? new Set();
+    listeners.set(orderId, all.add(listener));
+    return () => {
+      all.delete(listener);
+      if (all.size === 0 && listeners.get(orderId) === all) listeners.delete(orderId);
+    };
+  }
+
+  function announce(orderId: string): void {
+    listeners.get(orderId)?.forEach((listener) => listener());
+  }
+
   function watch(order: WatchedOrder): void {
     const next = nextStage(order.status);
     if (!next) return;
@@ -49,7 +69,9 @@ export function createSimulator(
       try {
         const moved = await moveOrder(db, order.id, [order.status], next.status);
         // Not moved means it was cancelled, so there is nothing left to do.
-        if (moved) watch({ ...order, status: next.status });
+        if (!moved) return;
+        announce(order.id);
+        watch({ ...order, status: next.status });
       } catch (error) {
         logError(error);
         clock.after(RETRY_MS, advance);
@@ -71,6 +93,8 @@ export function createSimulator(
   return {
     realMinutes: (etaMinutes) => etaMinutes / speed,
     watch,
+    subscribe,
+    announce,
     resume,
   };
 }
