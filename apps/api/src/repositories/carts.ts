@@ -7,7 +7,7 @@ import type { Dish } from './catalog.js';
 export type Cart = typeof carts.$inferSelect;
 export interface CartLine {
   dish: Dish;
-  qty: number;
+  quantity: number;
 }
 
 export async function findCart(db: Database, userId: string): Promise<Cart | undefined> {
@@ -28,7 +28,7 @@ export async function lockCart(tx: Database, userId: string): Promise<Cart> {
 
 export async function listLines(db: Database, cartId: string): Promise<CartLine[]> {
   return db
-    .select({ dish: getTableColumns(dishes), qty: cartItems.qty })
+    .select({ dish: getTableColumns(dishes), quantity: cartItems.quantity })
     .from(cartItems)
     .innerJoin(dishes, eq(dishes.id, cartItems.dishId))
     .where(eq(cartItems.cartId, cartId))
@@ -39,14 +39,14 @@ export async function saveLine(
   tx: Database,
   cartId: string,
   dishId: string,
-  qty: number,
+  quantity: number,
 ): Promise<void> {
   await tx
     .insert(cartItems)
-    .values({ cartId, dishId, qty })
+    .values({ cartId, dishId, quantity })
     .onConflictDoUpdate({
       target: [cartItems.cartId, cartItems.dishId],
-      set: { qty: sql`excluded.qty` },
+      set: { quantity: sql`excluded.qty` },
     });
 }
 

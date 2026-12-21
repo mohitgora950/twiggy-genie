@@ -2,14 +2,15 @@ import { Router } from 'express';
 import type { Database } from '../db/client.js';
 import {
   addItemSchema,
-  catalogueIdSchema,
+  dishIdSchema,
   menuFiltersSchema,
   placeSchema,
   previewSchema,
+  restaurantIdSchema,
   searchSchema,
-  setQtySchema,
+  setQuantitySchema,
 } from '../domain/commerce.js';
-import { notFound } from '../errors.js';
+import { notFound, notInCart } from '../errors.js';
 import { getAuth, requireAuth } from '../http/auth.js';
 import { readQuery } from '../http/query.js';
 import { addToCart, clearCart, setQuantity, viewCart } from '../services/cart.js';
@@ -40,7 +41,7 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
 
   router.get('/restaurants/:id/menu', auth, async (req, res) => {
     const filters = menuFiltersSchema.parse(readQuery(req.query, FILTER_TYPES));
-    const id = catalogueIdSchema.safeParse(req.params.id);
+    const id = restaurantIdSchema.safeParse(req.params.id);
     if (!id.success) throw notFound('Restaurant');
     res.json(await getMenu(db, getAuth(res).user, id.data, filters));
   });
@@ -61,10 +62,10 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
   });
 
   router.patch('/cart/items/:dishId', auth, async (req, res) => {
-    const { qty } = setQtySchema.parse(req.body);
-    const id = catalogueIdSchema.safeParse(req.params.dishId);
-    if (!id.success) throw notFound('Dish in the cart');
-    res.json({ cart: await setQuantity(db, getAuth(res).user, id.data, qty) });
+    const { quantity } = setQuantitySchema.parse(req.body);
+    const id = dishIdSchema.safeParse(req.params.dishId);
+    if (!id.success) throw notInCart();
+    res.json({ cart: await setQuantity(db, getAuth(res).user, id.data, quantity) });
   });
 
   router.delete('/cart', auth, async (_req, res) => {

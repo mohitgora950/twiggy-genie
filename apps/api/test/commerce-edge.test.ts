@@ -94,8 +94,8 @@ describe('unknown ids', () => {
 
   it('a dish that does not exist, or is not in the cart, is not found', async () => {
     expectError(await user.add('D9999'), 404, 'NOT_FOUND');
-    expectError(await user.patch('/cart/items/D0001', { qty: 2 }), 404, 'NOT_FOUND');
-    expectError(await user.patch('/cart/items/D0001', { qty: 0 }), 404, 'NOT_FOUND');
+    expectError(await user.patch('/cart/items/D0001', { quantity: 2 }), 404, 'NOT_FOUND');
+    expectError(await user.patch('/cart/items/D0001', { quantity: 0 }), 404, 'NOT_FOUND');
   });
 });
 
@@ -103,12 +103,12 @@ describe('cart with bad input', () => {
   it.each<[string, object]>([
     ['no dish', {}],
     ['a dish id that is a number', { dish_id: 1 }],
-    ['quantity 0', { dish_id: dish.id, qty: 0 }],
-    ['quantity 21', { dish_id: dish.id, qty: 21 }],
-    ['quantity -1', { dish_id: dish.id, qty: -1 }],
-    ['quantity 1.5', { dish_id: dish.id, qty: 1.5 }],
-    ['quantity as text', { dish_id: dish.id, qty: '2' }],
-    ['a huge quantity', { dish_id: dish.id, qty: 1e308 }],
+    ['quantity 0', { dish_id: dish.id, quantity: 0 }],
+    ['quantity 21', { dish_id: dish.id, quantity: 21 }],
+    ['quantity -1', { dish_id: dish.id, quantity: -1 }],
+    ['quantity 1.5', { dish_id: dish.id, quantity: 1.5 }],
+    ['quantity as text', { dish_id: dish.id, quantity: '2' }],
+    ['a huge quantity', { dish_id: dish.id, quantity: 1e308 }],
     ['a misspelled field', { dish_id: dish.id, allergens: ['peanut'] }],
     ['a price', { dish_id: dish.id, price: 1 }],
     ['very long text', { dish_id: longText }],
@@ -118,16 +118,16 @@ describe('cart with bad input', () => {
   });
 
   it('allows 20 of a dish but not 21, in one step or in many', async () => {
-    expect((await user.add(dish.id, { qty: 20 })).status).toBe(200);
-    expectError(await user.add(dish.id), 422, 'QTY_LIMIT');
-    expectError(await user.patch(`/cart/items/${dish.id}`, { qty: 21 }), 400, 'INVALID_INPUT');
-    expect((await user.get('/cart')).body.cart.items[0].qty).toBe(20);
+    expect((await user.add(dish.id, { quantity: 20 })).status).toBe(200);
+    expectError(await user.add(dish.id), 422, 'QUANTITY_LIMIT');
+    expectError(await user.patch(`/cart/items/${dish.id}`, { quantity: 21 }), 400, 'INVALID_INPUT');
+    expect((await user.get('/cart')).body.cart.items[0].quantity).toBe(20);
   });
 
   it('counts every click when requests arrive at the same moment', async () => {
     const results = await Promise.all(Array.from({ length: 6 }, () => user.add(dish.id)));
     expect(results.every((r) => r.status === 200)).toBe(true);
-    expect((await user.get('/cart')).body.cart.items[0].qty).toBe(6);
+    expect((await user.get('/cart')).body.cart.items[0].quantity).toBe(6);
   });
 
   it('never mixes two restaurants added at the same moment', async () => {

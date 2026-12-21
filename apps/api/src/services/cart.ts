@@ -1,10 +1,10 @@
 import type { Database } from '../db/client.js';
 import { untrackedWarnings } from '../domain/allergens.js';
-import { MAX_QTY, type AddItemInput } from '../domain/commerce.js';
+import { MAX_QUANTITY, type AddItemInput } from '../domain/commerce.js';
 import type { Point } from '../domain/delivery.js';
 import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
 import { blocksFor, type Guard } from '../domain/safety.js';
-import { AppError, notFound } from '../errors.js';
+import { AppError, notFound, notInCart } from '../errors.js';
 import {
   deleteLine,
   emptyCart,
@@ -82,12 +82,12 @@ function totalWarnings(user: User, total: number): string[] {
 
 export function cartView(user: User, loaded: LoadedCart) {
   const { cart, restaurant, lines, guard } = loaded;
-  const items = lines.map(({ dish, qty }) => ({
+  const items = lines.map(({ dish, quantity }) => ({
     dish_id: dish.id,
     name: dish.name,
     price: dish.price,
-    qty,
-    line_total: dish.price * qty,
+    quantity,
+    line_total: dish.price * quantity,
     blocked_reasons: blocksFor(guard, dish).map((block) => block.reason),
   }));
   const price = priceBreakdown(items.reduce((sum, item) => sum + item.line_total, 0));
@@ -123,6 +123,8 @@ export async function viewCart(db: Database, user: User) {
 export async function addToCart(db: Database, user: User, input: AddItemInput) {
   // Saved first and separately: the allergy stays known even if this dish is refused.
   await rememberAllergens(db, user, input.extra_allergens);
+  if (input.mode === 'set' && input.quantity === 0) return setQuantity(db, user, input.dish_id, 0);
+
   const found = await findDish(db, input.dish_id);
   if (!found) throw notFound('Dish');
   const { dish, restaurant } = found;
@@ -135,37 +137,38 @@ export async function addToCart(db: Database, user: User, input: AddItemInput) {
 
     if (cart.restaurantId !== null && cart.restaurantId !== restaurant.id) {
       if (!input.replace_cart) {
-        const current = await findRestaurant(tx, cart.restaurantId);
-        const message = `The cart has dishes from ${current?.name}. An order can only come from one restaurant. Ask the user, then send replace_cart: true to empty the cart and add ${dish.name} from ${restaurant.name}.`;
+        const other = await findRestaurant(tx, cart.restaurantId);
+        const message = `The cart has dishes from ${other?.name}. An order can only come from one restaurant. Ask the user, then send replace_cart: true to empty the cart and add ${dish.name} from ${restaurant.name}.`;
         throw new AppError(409, 'DIFFERENT_RESTAURANT', message);
       }
       await emptyCart(tx, cart.id);
     }
 
     const lines = await listLines(tx, cart.id);
-    const qty = (lines.find((line) => line.dish.id === dish.id)?.qty ?? 0) + input.qty;
-    if (qty > MAX_QTY) {
-      const message = `At most ${MAX_QTY} of one dish. This would make ${qty} of ${dish.name}.`;
-      throw new AppError(422, 'QTY_LIMIT', message);
+    const current = lines.find((line) => line.dish.id === dish.id)?.quantity ?? 0;
+    const quantity = input.mode === 'set' ? input.quantity : current + input.quantity;
+    if (quantity > MAX_QUANTITY) {
+      const message = `At most ${MAX_QUANTITY} of one dish. This would make ${quantity} of ${dish.name}.`;
+      throw new AppError(422, 'QUANTITY_LIMIT', message);
     }
-    await saveLine(tx, cart.id, dish.id, qty);
+    await saveLine(tx, cart.id, dish.id, quantity);
     await setRestaurant(tx, cart.id, restaurant.id);
     return viewCart(tx, user);
   });
 }
 
 /** Sets the exact quantity of a dish that is already in the cart. Zero removes it. */
-export async function setQuantity(db: Database, user: User, dishId: string, qty: number) {
+export async function setQuantity(db: Database, user: User, dishId: string, quantity: number) {
   return db.transaction(async (tx) => {
     const cart = await lockCart(tx, user.id);
     const lines = await listLines(tx, cart.id);
     const line = lines.find(({ dish }) => dish.id === dishId);
-    if (!line) throw notFound('Dish in the cart');
+    if (!line) throw notInCart();
 
-    if (qty > 0) {
+    if (quantity > 0) {
       const blocks = blocksFor(guardFor(user, cart), line.dish);
       if (blocks.length > 0) throw blockedError(line.dish.name, blocks);
-      await saveLine(tx, cart.id, dishId, qty);
+      await saveLine(tx, cart.id, dishId, quantity);
     } else if (lines.length === 1) {
       await emptyCart(tx, cart.id);
     } else {

@@ -33,7 +33,7 @@ export interface OrderItem {
   dish_id: string;
   name: string;
   price: number;
-  qty: number;
+  quantity: number;
 }
 
 export const users = pgTable('users', {
@@ -141,11 +141,11 @@ export const cartItems = pgTable(
     dishId: text('dish_id')
       .notNull()
       .references(() => dishes.id),
-    qty: integer('qty').notNull(),
+    quantity: integer('qty').notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.cartId, t.dishId] }),
-    check('cart_items_qty_check', sql`${t.qty} between 1 and 20`),
+    check('cart_items_qty_check', sql`${t.quantity} between 1 and 20`),
   ],
 );
 

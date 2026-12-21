@@ -15,11 +15,12 @@ export const cityInput = z.string().transform((value, ctx): City => {
 });
 
 /** Any text is accepted. Names we do not track are kept, so we can warn about them. */
-export const allergensInput = z
-  .array(z.string().max(100))
-  .max(50)
+const allergenNames = z.array(z.string().max(100)).max(50);
+export const allergensInput = allergenNames
   .nullish()
   .transform((values) => parseAllergens(values ?? []));
+/** For allergens mentioned in chat, on top of the profile. */
+export const extraAllergensInput = allergenNames.transform(parseAllergens);
 
 const diet = z.enum(DIETS);
 const budget = z.number().int().positive().max(1_000_000).nullable();

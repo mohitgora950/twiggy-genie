@@ -56,13 +56,13 @@ beforeAll(async () => {
     .values({ userId: owner.id, restaurantId: 'R001' })
     .returning();
   if (!cart) throw new Error('cart was not created');
-  await db.insert(cartItems).values({ cartId: cart.id, dishId: 'D0001', qty: 2 });
+  await db.insert(cartItems).values({ cartId: cart.id, dishId: 'D0001', quantity: 2 });
   const [order] = await db
     .insert(orders)
     .values({
       userId: owner.id,
       restaurantId: 'R001',
-      items: [{ dish_id: 'D0001', name: 'Mysore Masala Dosa', price: 343, qty: 2 }],
+      items: [{ dish_id: 'D0001', name: 'Mysore Masala Dosa', price: 343, quantity: 2 }],
       foodTotal: 686,
       deliveryFee: 25,
       tax: 34,
@@ -85,7 +85,7 @@ describe('per-user isolation', () => {
     const cart = await get(cartPath, owner.token);
     expect(cart.status).toBe(200);
     expect(cart.body.cart.items).toMatchObject([
-      { dish_id: 'D0001', name: 'Mysore Masala Dosa', price: 343, qty: 2 },
+      { dish_id: 'D0001', name: 'Mysore Masala Dosa', price: 343, quantity: 2 },
     ]);
 
     const order = await get(orderPath, owner.token);

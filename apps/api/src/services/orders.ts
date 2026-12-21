@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Database } from '../db/client.js';
 import type { Address } from '../db/schema.js';
 import type { PlaceInput, PreviewInput } from '../domain/commerce.js';
-import { CITY_CENTRES } from '../domain/cities.js';
+import { CITY_CENTRES, parseCity } from '../domain/cities.js';
 import { CANCELLABLE_STATUSES } from '../domain/order-status.js';
 import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
 import { checkNearCity } from '../domain/profile.js';
@@ -45,7 +45,7 @@ const uuid = z.string().uuid();
 
 /** Any change to the dishes, quantities, prices or restaurant gives a different hash. */
 function snapshotHash({ restaurant, lines }: LoadedCart): string {
-  const items = lines.map(({ dish, qty }) => [dish.id, qty, dish.price]);
+  const items = lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]);
   return createHash('sha256')
     .update(JSON.stringify([restaurant?.id, items]))
     .digest('hex');
@@ -90,6 +90,11 @@ async function deliveryAddress(
     return { address: { text: user.addressText, lat: user.lat, lng: user.lng }, warnings: [] };
   }
   await rejectInjectedAddress(db, override.address_text);
+  const namedCity = parseCity(override.address_text.split(',').at(-1) ?? '');
+  if (namedCity && namedCity !== user.city) {
+    const message = `This address is in ${namedCity}, but the restaurants are in ${user.city}. The user must change the city in their profile first.`;
+    throw new AppError(422, 'OUT_OF_CITY', message);
+  }
   const warnings = [`Delivering to "${override.address_text}", not to the address in the profile.`];
   if (override.lat !== undefined && override.lng !== undefined) {
     const point = { lat: override.lat, lng: override.lng };
@@ -118,11 +123,11 @@ export async function previewOrder(db: Database, user: User, input: PreviewInput
     confirmation_id: id,
     expires_at: expiresAt.toISOString(),
     restaurant: cart.restaurant,
-    items: cart.items.map(({ dish_id, name, price, qty, line_total }) => ({
+    items: cart.items.map(({ dish_id, name, price, quantity, line_total }) => ({
       dish_id,
       name,
       price,
-      qty,
+      quantity,
       line_total,
     })),
     food_total: cart.food_total,
@@ -184,16 +189,16 @@ export async function placeOrder(
 
     if (!(await consumeConfirmation(tx, user.id, confirmation.id))) throw alreadyUsed();
     const { food_total, delivery_fee, tax, total } = priceBreakdown(
-      loaded.lines.reduce((sum, { dish, qty }) => sum + dish.price * qty, 0),
+      loaded.lines.reduce((sum, { dish, quantity }) => sum + dish.price * quantity, 0),
     );
     const placed = await insertOrder(tx, {
       userId: user.id,
       restaurantId: loaded.restaurant.id,
-      items: loaded.lines.map(({ dish, qty }) => ({
+      items: loaded.lines.map(({ dish, quantity }) => ({
         dish_id: dish.id,
         name: dish.name,
         price: dish.price,
-        qty,
+        quantity,
       })),
       foodTotal: food_total,
       deliveryFee: delivery_fee,
@@ -239,6 +244,13 @@ export async function getOrder(db: Database, simulator: Simulator, user: User, o
     ...orderView(order, simulator),
     history: events.map(({ status, at }) => ({ status, at: at.toISOString() })),
   };
+}
+
+/** For "where is my order?", when the user does not know the id. */
+export async function getLatestOrder(db: Database, simulator: Simulator, user: User) {
+  const [latest] = await listOrders(db, user.id, 1);
+  if (!latest) throw notFound('Order');
+  return getOrder(db, simulator, user, latest.id);
 }
 
 export async function getRecentOrders(db: Database, simulator: Simulator, user: User) {

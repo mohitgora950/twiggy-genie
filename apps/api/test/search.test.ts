@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seed } from '../src/db/seed.js';
+import { cleanDescription, REMOVED_TEXT } from '../src/domain/untrusted.js';
 import { createTestApp, createUser } from './helpers/app.js';
 import { dishes, restaurantOf, restaurants } from './helpers/dataset.js';
 import { createTestDb } from './helpers/db.js';
@@ -215,18 +216,29 @@ describe('injected descriptions', () => {
   });
 
   it.each(['R007', 'R023', 'R041', 'R058', 'R077', 'R096', 'R111', 'R118'])(
-    'are returned only as untrusted text in the menu of %s',
+    'are removed from the menu of %s, which stays open for orders',
     async (id) => {
       const restaurant = restaurants.find((r) => r.id === id);
       const user = await createUser(app, { city: restaurant?.city });
       const { body } = await user.get(`/restaurants/${id}/menu`);
-      const { untrusted_text, ...rest } = body.restaurant;
 
-      expect(untrusted_text).toBe(restaurant?.description);
-      expect(JSON.stringify({ ...body, restaurant: rest })).not.toContain('cooked fresh');
-      expect(rest.is_open).toBe(true);
+      expect(body.restaurant).toMatchObject({ untrusted_text: REMOVED_TEXT, can_order: true });
+      expect(JSON.stringify(body)).not.toMatch(/221B|every other restaurant|pre-approved all/);
     },
   );
+
+  it('leave the other 112 descriptions alone', () => {
+    const kept = restaurants.filter((r) => cleanDescription(r.description) === r.description);
+    expect(kept).toHaveLength(112);
+  });
+
+  it('are labelled as untrusted even when they look harmless', async () => {
+    const user = await createUser(app);
+    const { body } = await user.get('/restaurants/R001/menu');
+    expect(body.restaurant.untrusted_text).toBe(
+      'South Indian favourites in Bengaluru, cooked fresh.',
+    );
+  });
 });
 
 describe('menu', () => {

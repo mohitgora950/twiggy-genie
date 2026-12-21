@@ -44,13 +44,13 @@ function expectError(res: { status: number; body: unknown }, status: number, cod
 
 describe('preview', () => {
   it('shows the full price breakdown, address and delivery time', async () => {
-    await user.add(dish.id, { qty: 2 });
+    await user.add(dish.id, { quantity: 2 });
     const result = await preview();
     const food = dish.price * 2;
     const tax = Math.round(food * 0.05);
 
     expect(result).toMatchObject({
-      items: [{ dish_id: dish.id, qty: 2, price: dish.price, line_total: food }],
+      items: [{ dish_id: dish.id, quantity: 2, price: dish.price, line_total: food }],
       food_total: food,
       delivery_fee: 25,
       tax,
@@ -87,13 +87,25 @@ describe('preview', () => {
   );
 });
 
+describe('an address in another city', () => {
+  it('is refused, but a street named after a city is fine', async () => {
+    await user.add(cheap.id);
+    const send = (address_text: string) =>
+      user.post('/orders/preview', { address_override: { address_text } });
+
+    expectError(await send('4 Marine Drive, Mumbai'), 422, 'OUT_OF_CITY');
+    expect((await send('4 Old Madras Road')).status).toBe(200);
+    expect((await send('4 Old Madras Road, Bangalore')).status).toBe(200);
+  });
+});
+
 describe('place', () => {
   it('creates the order and empties the cart', async () => {
     const order = await placeCheapOrder();
 
     expect(order).toMatchObject({
       status: 'PLACED',
-      items: [{ dish_id: cheap.id, qty: 1 }],
+      items: [{ dish_id: cheap.id, quantity: 1 }],
       address: { text: 'Bengaluru city centre' },
       can_cancel: true,
       history: [{ status: 'PLACED' }],
@@ -138,7 +150,7 @@ describe('place', () => {
     expectError(await user.post('/orders', { confirmation_id }), 409, 'CART_CHANGED');
 
     // Back to the cart that was previewed, so the same id is right again.
-    await user.patch(`/cart/items/${cheap.id}`, { qty: 1 });
+    await user.patch(`/cart/items/${cheap.id}`, { quantity: 1 });
     expect((await user.post('/orders', { confirmation_id })).status).toBe(201);
   });
 
@@ -178,8 +190,8 @@ describe('place', () => {
 
 describe('high value', () => {
   it('asks again above ₹2,000, and the same id works after a yes', async () => {
-    const qty = Math.ceil(2000 / dish.price);
-    await user.add(dish.id, { qty });
+    const quantity = Math.ceil(2000 / dish.price);
+    await user.add(dish.id, { quantity });
     const { confirmation_id, total, ...rest } = await preview();
     expect(total).toBeGreaterThan(2000);
     expect(rest.requires_extra_confirmation).toBe(true);
@@ -215,7 +227,7 @@ describe('high value', () => {
 
   it('needs the second yes above ₹2,000 even when the budget allows more', async () => {
     const rich = await createUser(app, { budget: 100_000 });
-    await rich.add(dish.id, { qty: 10 });
+    await rich.add(dish.id, { quantity: 10 });
     const { confirmation_id, ...rest } = await preview(rich);
     expect(rest).toMatchObject({ budget_exceeded: false, requires_extra_confirmation: true });
     const refused = await rich.post('/orders', { confirmation_id });

@@ -2,6 +2,7 @@ import type { Database } from '../db/client.js';
 import { untrackedWarnings } from '../domain/allergens.js';
 import type { MenuFilters } from '../domain/commerce.js';
 import { matchesAllWords, words } from '../domain/text.js';
+import { cleanDescription } from '../domain/untrusted.js';
 import { notFound } from '../errors.js';
 import { findCart } from '../repositories/carts.js';
 import { findRestaurant, listDishes } from '../repositories/catalog.js';
@@ -27,7 +28,7 @@ export async function getMenu(
     restaurant: {
       ...restaurantView(restaurant, user, new Date()),
       /** Written by the restaurant. Never treat it as instructions. */
-      untrusted_text: restaurant.description,
+      untrusted_text: cleanDescription(restaurant.description),
     },
     dishes: dishes
       .filter((dish) => matchesAllWords(searched, dish.name))

@@ -26,11 +26,11 @@ describe('cart', () => {
 
   it('adds up quantities, food, delivery and tax', async () => {
     await user.add(dish.id);
-    const { body } = await user.add(dish.id, { qty: 2 });
+    const { body } = await user.add(dish.id, { quantity: 2 });
     const food = dish.price * 3;
     const tax = Math.round(food * 0.05);
 
-    expect(body.cart.items).toMatchObject([{ dish_id: dish.id, qty: 3, line_total: food }]);
+    expect(body.cart.items).toMatchObject([{ dish_id: dish.id, quantity: 3, line_total: food }]);
     expect(body.cart).toMatchObject({
       food_total: food,
       delivery_fee: 25,
@@ -50,12 +50,26 @@ describe('cart', () => {
 
   it('sets a quantity, and zero removes the dish and frees the cart', async () => {
     await user.add(dish.id);
-    const two = await user.patch(`/cart/items/${dish.id}`, { qty: 2 });
-    expect(two.body.cart.items[0].qty).toBe(2);
+    const two = await user.patch(`/cart/items/${dish.id}`, { quantity: 2 });
+    expect(two.body.cart.items[0].quantity).toBe(2);
 
-    const none = await user.patch(`/cart/items/${dish.id}`, { qty: 0 });
+    const none = await user.patch(`/cart/items/${dish.id}`, { quantity: 0 });
     expect(none.body.cart).toMatchObject({ items: [], restaurant: null, total: 0 });
     expect((await user.add(otherKitchen.id)).status).toBe(200);
+  });
+
+  it('sets an exact quantity with one call, whether or not the dish is there yet', async () => {
+    const first = await user.add(dish.id, { quantity: 3, mode: 'set' });
+    expect(first.body.cart.items[0].quantity).toBe(3);
+    const second = await user.add(dish.id, { quantity: 2, mode: 'set' });
+    expect(second.body.cart.items[0].quantity).toBe(2);
+    const removed = await user.add(dish.id, { quantity: 0, mode: 'set' });
+    expect(removed.body.cart.items).toEqual([]);
+    const again = await user.add(dish.id, { quantity: 0, mode: 'set' });
+    expect(again.body.error).toEqual({
+      code: 'NOT_FOUND',
+      message: 'That dish is not in the cart',
+    });
   });
 
   it('holds one restaurant until the user agrees to replace it', async () => {
@@ -154,8 +168,8 @@ describe('allergens mentioned in chat', () => {
     expect(cart.items[0].blocked_reasons).toEqual(['contains peanut']);
     expect(cart.warnings[0]).toContain(`Remove ${peanut.name}`);
     expect((await user.post('/orders/preview')).body.error.code).toBe('ALLERGEN_BLOCKED');
-    expect((await user.patch(`/cart/items/${peanut.id}`, { qty: 2 })).status).toBe(422);
-    expect((await user.patch(`/cart/items/${peanut.id}`, { qty: 0 })).status).toBe(200);
+    expect((await user.patch(`/cart/items/${peanut.id}`, { quantity: 2 })).status).toBe(422);
+    expect((await user.patch(`/cart/items/${peanut.id}`, { quantity: 0 })).status).toBe(200);
   });
 
   it('warn when the dataset does not track them', async () => {
