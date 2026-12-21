@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seed } from '../src/db/seed.js';
+import { readSearchText } from '../src/domain/query.js';
+import { words } from '../src/domain/text.js';
 import { cleanDescription, REMOVED_TEXT } from '../src/domain/untrusted.js';
 import { createTestApp, createUser } from './helpers/app.js';
 import { dishes, restaurantOf, restaurants } from './helpers/dataset.js';
@@ -227,6 +229,28 @@ describe('words that describe an order', () => {
     for (const query of ['non-veg', 'non veg dinner', 'something nonveg']) {
       const { top } = await search({ city: 'Mumbai' }, { query });
       expect(top.every((d) => d.veg_type === 'nonveg')).toBe(true);
+    }
+  });
+
+  it.each([
+    ['kuch meetha', 'dessert', 'Bengaluru'],
+    ['mujhe murgh biryani chahiye', 'chicken biryani', 'Mumbai'],
+    ['ek teekha dosa', 'dosa', 'Bengaluru'],
+    ['मुझे कुछ मीठा चाहिए', 'dessert', 'Bengaluru'],
+    ['चिकन बिरयानी', 'chicken biryani', 'Mumbai'],
+  ])('understands "%s"', async (hindi, english, city) => {
+    const profile = { diet: 'nonveg', city };
+    const found = await search(profile, { query: hindi });
+    expect(found.match).not.toBe('none');
+    expect(found.top.length).toBeGreaterThan(0);
+    expect(found.top).toEqual((await search(profile, { query: english })).top);
+  });
+
+  it('never drops or translates a word that a dish or restaurant is named after', () => {
+    for (const name of new Set([...dishes, ...restaurants].map((entry) => entry.name))) {
+      const kept = readSearchText(name).words;
+      const all = words(name).filter((word) => !['veg', 'jain'].includes(word));
+      expect(kept).toEqual(all);
     }
   });
 

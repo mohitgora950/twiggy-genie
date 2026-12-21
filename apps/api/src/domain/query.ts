@@ -13,7 +13,28 @@ interface SearchText {
 const FILLER = new Set(
   `a an the some any something food foods dish dishes please order want for and
   breakfast lunch dinner snack snacks meal meals supper
-  spicy hot mild light quick tasty nice good best fresh cheap`.split(/\s+/),
+  spicy hot mild light quick tasty nice good best fresh cheap
+  kuch kuchh khana khane khaana mujhe mujhko ek aur ka ke ki ko se wala wali wale chahiye liye
+  teekha tikha teekhi tikhi halka sasta sasti garam accha acha achha nashta naashta
+  कुछ खाना मुझे एक और का के की को से वाला वाली चाहिए तीखा हल्का सस्ता गरम अच्छा नाश्ता`.split(/\s+/),
+);
+
+/** Hindi words for foods, and the English word that our data uses. */
+const TRANSLATIONS = new Map(
+  Object.entries({
+    dessert: 'meetha meethi mitha mithai मीठा मीठी मिठाई',
+    chicken: 'murgh murg murga मुर्गा चिकन',
+    fish: 'machli machhli machhi मछली',
+    prawn: 'jhinga jheenga झींगा',
+    egg: 'anda ande अंडा अंडे',
+    rice: 'chawal चावल',
+    biryani: 'बिरयानी',
+    paneer: 'पनीर',
+    dosa: 'डोसा',
+    idli: 'इडली',
+    paratha: 'पराठा परांठा',
+    thali: 'थाली',
+  }).flatMap(([english, hindi]) => hindi.split(' ').map((word) => [word, english] as const)),
 );
 
 const KINDS = new Map<string, Kind>([
@@ -22,6 +43,8 @@ const KINDS = new Map<string, Kind>([
   ['vegetarian', 'veg'],
   ['vegan', 'veg'],
   ['nonveg', 'nonveg'],
+  ['shakahari', 'veg'],
+  ['शाकाहारी', 'veg'],
 ]);
 
 /**
@@ -32,7 +55,9 @@ export function readSearchText(text: string): SearchText {
   const all = words(text.replace(/\bnon[\s-]*veg(?:etarian)?\b/gi, 'nonveg'));
   const kinds = all.flatMap((word) => KINDS.get(word) ?? []);
   return {
-    words: all.filter((word) => !FILLER.has(word) && !KINDS.has(word)),
+    words: all
+      .filter((word) => !FILLER.has(word) && !KINDS.has(word))
+      .map((word) => TRANSLATIONS.get(word) ?? word),
     kind: kinds.find((kind) => kind === 'jain') ?? kinds[0] ?? null,
   };
 }
