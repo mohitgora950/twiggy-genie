@@ -13,6 +13,8 @@ const configSchema = z.object({
   CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(DEFAULT_CHAT_DAILY_LIMIT),
   /** Set to true on a host that puts a proxy in front, such as Render. */
   BEHIND_PROXY: z.enum(['true', 'false']).default('false'),
+  /** Set by Render. */
+  RENDER_GIT_COMMIT: z.string().optional(),
   DATABASE_URL: z
     .string({ required_error: 'is missing' })
     .regex(/^postgres(ql)?:\/\//, 'must start with postgresql://'),

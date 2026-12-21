@@ -17,6 +17,8 @@ createApp(db, simulator, {
   chatDailyLimit: config.CHAT_DAILY_LIMIT,
   rateLimits: RATE_LIMITS,
   behindProxy: config.BEHIND_PROXY === 'true',
+  log: console.log,
+  version: config.RENDER_GIT_COMMIT?.slice(0, 7),
 }).listen(config.PORT, (error) => {
   if (error) throw error;
   console.log(`Twiggy API listening on http://localhost:${config.PORT}`);

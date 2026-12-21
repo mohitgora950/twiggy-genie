@@ -4,6 +4,7 @@ import type { Database } from './db/client.js';
 import { notFound } from './errors.js';
 import { errorHandler } from './http/errors.js';
 import type { RateLimits } from './http/rate-limit.js';
+import { requestLog } from './http/request-log.js';
 import { accountRoutes } from './routes/accounts.js';
 import { chatRoutes } from './routes/chat.js';
 import { commerceRoutes } from './routes/commerce.js';
@@ -19,6 +20,10 @@ export interface AppOptions {
   rateLimits?: RateLimits;
   /** True when a hosting proxy sits in front and passes the caller's address on. */
   behindProxy?: boolean;
+  /** Receives one line for every request. */
+  log?: (line: string) => void;
+  /** Shown on /health, to see which commit is live. */
+  version?: string;
 }
 
 export function createApp(db: Database, simulator: Simulator, options: AppOptions = {}): Express {
@@ -26,13 +31,17 @@ export function createApp(db: Database, simulator: Simulator, options: AppOption
     chatDailyLimit = DEFAULT_CHAT_DAILY_LIMIT,
     rateLimits = NO_LIMITS,
     behindProxy = false,
+    log,
+    version,
   } = options;
   const app = express();
   app.disable('x-powered-by');
+  if (log) app.use(requestLog(log));
   app.use(express.json());
 
+  // Never asks the database: the keep-alive check would stop it from ever going to sleep.
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', version });
   });
   app.use(
     '/api',

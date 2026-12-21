@@ -69,5 +69,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     return;
   }
   const { status, code, message } = toAppError(error);
+  // For the request log.
+  res.locals.errorCode = code;
   res.status(status).json({ error: { code, message } });
 };
