@@ -237,14 +237,14 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 
 ## AI usage log
 
-| Date       | Tool                                             | Used for                                                                                           | Checked or changed by me     |
-| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                           | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                               | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates             | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates            | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                           | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates | To be filled in by the owner |
+| Date       | Tool                                             | Used for                                                                                           | Checked or changed by me                                                                                                      |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                           | read the plan, decided the ETA and fees myself                                                                                |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                               | created the Neon project, had the allergen rule changed so unknown allergens are kept with a warning                          |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates             | added the rule to test edge cases in every phase                                                                              |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates            | set the budget rule, second yes only above Rs 2000                                                                            |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                           | added the Gemini key, decided not to pay for billing, added the daily chat limit, made the Neon backup branch before the seed |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates | To be filled in by the owner                                                                                                  |
 
 ## Known limitations
 
