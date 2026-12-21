@@ -17,10 +17,11 @@ interface Stage {
   at: number;
 }
 
+/** Preparing starts late enough that a slow assistant still has time to cancel. */
 const NEXT_STAGE: Partial<Record<OrderStatus, Stage>> = {
   PLACED: { status: 'ACCEPTED', at: 0.1 },
-  ACCEPTED: { status: 'PREPARING', at: 0.2 },
-  PREPARING: { status: 'OUT_FOR_DELIVERY', at: 0.6 },
+  ACCEPTED: { status: 'PREPARING', at: 0.4 },
+  PREPARING: { status: 'OUT_FOR_DELIVERY', at: 0.7 },
   OUT_FOR_DELIVERY: { status: 'DELIVERED', at: 1 },
 };
 

@@ -244,11 +244,11 @@ describe('order lifecycle', () => {
     const order = await placeCheapOrder();
     const eta = order.eta_minutes;
     const seen = [await status(order.id)];
-    for (const share of [0.11, 0.1, 0.4]) {
+    for (const share of [0.15, 0.3, 0.3]) {
       await time.advance(eta * share);
       seen.push(await status(order.id));
     }
-    await time.advance(eta * 0.35);
+    await time.advance(eta * 0.2);
     seen.push(await status(order.id));
     await time.advance(eta * 0.1);
     seen.push(await status(order.id));
@@ -287,7 +287,7 @@ describe('order lifecycle', () => {
 
   it('cannot be cancelled once the food is being prepared', async () => {
     const order = await placeCheapOrder();
-    await time.advance(order.eta_minutes * 0.25);
+    await time.advance(order.eta_minutes * 0.45);
     expectError(await user.post(`/orders/${order.id}/cancel`), 409, 'CANCEL_TOO_LATE');
     expect(await status(order.id)).toBe('PREPARING');
   });

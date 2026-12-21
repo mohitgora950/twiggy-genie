@@ -6,7 +6,7 @@ const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
 const configSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
-  SIM_SPEED: z.coerce.number().positive().max(10_000).default(60),
+  SIM_SPEED: z.coerce.number().positive().max(10_000).default(10),
   DATABASE_URL: z
     .string({ required_error: 'is missing' })
     .regex(/^postgres(ql)?:\/\//, 'must start with postgresql://'),

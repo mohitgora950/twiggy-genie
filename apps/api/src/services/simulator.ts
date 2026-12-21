@@ -33,8 +33,8 @@ export interface Simulator {
 }
 
 /**
- * Moves orders through their stages with one timer per order. A speed of 60 turns a
- * 30 minute ETA into 30 seconds. Nothing is polled, so an idle database can sleep.
+ * Moves orders through their stages with one timer per order. A speed of 10 turns a
+ * 30 minute ETA into 3 minutes. Nothing is polled, so an idle database can sleep.
  */
 export function createSimulator(
   db: Database,
