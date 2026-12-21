@@ -138,6 +138,9 @@ export const placeSchema = z
   })
   .strict();
 
+/** A chat message to scan for allergens. */
+export const chatTextSchema = z.object({ text: z.string().max(4000) }).strict();
+
 export type SearchInput = z.infer<typeof searchSchema>;
 export type MenuFilters = z.infer<typeof menuFiltersSchema>;
 export type AddItemInput = z.infer<typeof addItemSchema>;

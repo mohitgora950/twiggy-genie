@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Database } from '../db/client.js';
 import {
   addItemSchema,
+  chatTextSchema,
   dishIdSchema,
   menuFiltersSchema,
   placeSchema,
@@ -13,7 +14,14 @@ import {
 import { notFound, notInCart } from '../errors.js';
 import { getAuth, requireAuth } from '../http/auth.js';
 import { readQuery } from '../http/query.js';
-import { addToCart, clearCart, setQuantity, viewCart } from '../services/cart.js';
+import {
+  addToCart,
+  clearCart,
+  forgetChatAllergens,
+  rememberFromChat,
+  setQuantity,
+  viewCart,
+} from '../services/cart.js';
 import { getMenu } from '../services/menu.js';
 import {
   cancelOrder,
@@ -70,6 +78,15 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
 
   router.delete('/cart', auth, async (_req, res) => {
     res.json({ cart: await clearCart(db, getAuth(res).user) });
+  });
+
+  router.post('/cart/allergens', auth, async (req, res) => {
+    const { text } = chatTextSchema.parse(req.body);
+    res.json({ cart: await rememberFromChat(db, getAuth(res).user, text) });
+  });
+
+  router.delete('/cart/allergens', auth, async (_req, res) => {
+    res.json({ cart: await forgetChatAllergens(db, getAuth(res).user) });
   });
 
   router.post('/orders/preview', auth, async (req, res) => {

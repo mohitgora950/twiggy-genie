@@ -1,5 +1,5 @@
 import type { Database } from '../db/client.js';
-import { untrackedWarnings } from '../domain/allergens.js';
+import { findMentionedAllergens, untrackedWarnings } from '../domain/allergens.js';
 import { MAX_QUANTITY, type AddItemInput } from '../domain/commerce.js';
 import type { Point } from '../domain/delivery.js';
 import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
@@ -11,6 +11,7 @@ import {
   findCart,
   listLines,
   lockCart,
+  saveAllergens,
   saveLine,
   setRestaurant,
   type Cart,
@@ -174,6 +175,21 @@ export async function setQuantity(db: Database, user: User, dishId: string, quan
     } else {
       await deleteLine(tx, cart.id, dishId);
     }
+    return viewCart(tx, user);
+  });
+}
+
+/** Remembers allergens from a chat message. Every later search, cart and order checks them. */
+export async function rememberFromChat(db: Database, user: User, text: string) {
+  await rememberAllergens(db, user, findMentionedAllergens(text));
+  return viewCart(db, user);
+}
+
+/** Only for the user's own click. There is no tool for it, so a model can never do this. */
+export async function forgetChatAllergens(db: Database, user: User) {
+  return db.transaction(async (tx) => {
+    const cart = await lockCart(tx, user.id);
+    await saveAllergens(tx, cart.id, { tracked: [], untracked: [] });
     return viewCart(tx, user);
   });
 }
