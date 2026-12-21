@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --color-ink: #18231c;
+  --color-quiet: #56645b;
+  --color-line: #dbe4dc;
+  --color-page: #f3f7f2;
+  --color-leaf: #1b7444;
+  --color-leaf-dark: #125733;
+  --color-leaf-soft: #e1f0e5;
+  --color-marigold: #8a5a00;
+  --color-marigold-soft: #fdf0cf;
+  --color-chilli: #b3301b;
+  --color-chilli-soft: #fbe7e2;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-leaf;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-white;
+}
+@utility button-primary {
+  @apply rounded-full bg-leaf px-5 py-2.5 font-semibold text-white transition-colors hover:bg-leaf-dark disabled:opacity-50;
+}
+@utility button-quiet {
+  @apply rounded-full border border-line bg-white px-5 py-2.5 font-semibold transition-colors hover:border-leaf hover:text-leaf disabled:opacity-50;
+}
+@utility field {
+  @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 placeholder:text-quiet/70;
+}
+
+/* Shown while Genie thinks. */
+@utility thinking-dot {
+  @apply size-2 rounded-full bg-leaf motion-safe:animate-bounce;
+}
