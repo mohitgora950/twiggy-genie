@@ -147,7 +147,19 @@ Genie has three more rules, also in code:
 
 ## Eval results
 
-Early results, not final. All 40 sample requests, three times each, follow in Phase 6.
+### Full runs
+
+<!-- eval-report:start -->
+
+No complete run yet.
+
+<!-- eval-report:end -->
+
+What failed in earlier runs, why, and what we changed: [evals/FAILURES.md](evals/FAILURES.md).
+
+### Early runs of ten requests
+
+These came before the full runs, while Genie was being built.
 
 Ten sample requests on `gemini-3.5-flash-lite` (free tier), prompt version 3, on 21 Dec 2026:
 
@@ -166,6 +178,8 @@ Run them yourself with only a Gemini key, without a database:
 ```bash
 pnpm eval           # ten intents, about 5 minutes on the free tier
 pnpm eval --chats   # three scripted conversations
+pnpm eval --all     # all 40 intents, about 20 minutes on the free tier
+pnpm eval --report  # puts the full runs into this file
 ```
 
 A run is saved after every request. If the free daily quota ends in the middle, the same command finishes the run later, as long as the model and the code are the same. `pnpm eval --fresh` starts over.
