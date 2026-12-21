@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.gif binary
+# keep the organisers' files byte for byte
+data/** -text
