@@ -295,6 +295,44 @@ While the gate is closed, the model is not given `place_order`. When it opens, `
 
 A person who edits the chat history in their own browser gains nothing. The API still checks who owns the confirmation id, the cart, the total and the second yes above ₹2,000.
 
+## Live order tracking
+
+The order card in the chat follows the delivery without a reload.
+
+```mermaid
+sequenceDiagram
+  participant C as Order card
+  participant W as Web server
+  participant A as API
+  participant S as Simulator
+
+  C->>W: EventSource, with the login cookie
+  W->>A: GET /api/orders/:id/events, with the token
+  A-->>C: The order as it is now
+  S->>A: The status changed
+  A-->>C: The order again
+  Note over A,C: The stream ends when the order is delivered or cancelled
+```
+
+- **Server-sent events, not WebSocket:** updates go only one way, and the browser connects again by itself.
+- **The full order every time:** a card that lost its connection misses nothing.
+- **Nothing is polled:** the simulator and a cancel wake the stream, so an idle database can sleep. A comment every 25 seconds keeps the connection open.
+- **Private:** someone else's order is a 404, and the token never reaches the browser.
+
+## The usual order
+
+`apps/api/src/services/usual.ts` reads the last 20 orders and picks the same dishes from the same restaurant that were ordered most often. The newest wins a tie. Cancelled orders do not count.
+
+It skips a meal that is blocked by an allergy or the diet of today, whose restaurant is closed, or that is in another city. Genie gets the result next to the cart, as data. It still goes through the cart, the preview and a yes, like every other order.
+
+## Languages
+
+`apps/web/lib/language.ts` finds the language of the user's message: English, Hinglish or Hindi. A short "yes" or a button keeps the language of the message before.
+
+- **The model** is told which language to use, so it does not have to guess.
+- **Our own sentences**, such as a forgotten total or the second question above ₹2,000, exist in all three languages in `phrases.ts`.
+- **A yes** is understood in all three. "Do" is also the Hindi word for two, so "haan, do kar do" is a change and not a yes.
+
 ## When the language model fails
 
 Gemini's free tier is often busy, and it can also stop in the middle of a sentence. `apps/web/lib/model.ts` handles this for each model call:
@@ -365,6 +403,7 @@ They are counted in memory, which is enough for one server. The caller's address
 | The order gate is plain code      | It can be tested, and nobody can talk it round  | An unusual yes ("sounds lovely") needs one more message          |
 | The browser keeps the chat        | No chat table, and no private messages stored   | A chat ends with the browser tab                                 |
 | Small, fast Gemini models         | Free, and 1 to 2 seconds per call               | More work for our code, which checks what the reply left out     |
+| Live updates passed on in memory  | No extra service, and no polling                | Works with one API server only                                   |
 | Simulator timers inside the API   | No queue to run                                 | After a restart, active orders must be resumed from the database |
 
 More detail is in [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/DATASET_NOTES.md](docs/DATASET_NOTES.md).

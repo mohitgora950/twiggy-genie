@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after Phases 5 and 6 without the full eval runs, and the first part of Phase 7.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after the code of Phases 5, 6 and 8 and the first part of Phase 7. Nothing is hosted yet, and the full eval runs are still to do.
 
 ## 1. What this is
 
@@ -13,79 +13,84 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                             |
-| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                               |
-| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                               |
-| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                           |
-| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                  |
-| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                          |
-| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. The three full runs on the real model are todo.                          |
-| 7 Deployment and docs             | Limits, request log, hosting config and `DEPLOY.md` are done. The deploy itself, live links and the check on the live site are todo. |
-| 8 G3, Hinglish and G2             | Todo, due 22 Dec                                                                                                                     |
+| Phase                             | Status                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                                    |
+| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                                      |
+| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                                      |
+| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                                  |
+| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                         |
+| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                                 |
+| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. The three full runs on the real model are todo.                                                 |
+| 7 Deployment and docs             | Limits, request log, hosting config and `DEPLOY.md` are done. The deploy itself, live links and the check on the live site are todo.                        |
+| 8 G3, Hinglish and G2             | Done in code. Live tracking and the usual order were checked in a browser with a stand-in model. The test with the real model is todo: `pnpm eval --bonus`. |
 
-M1 to M5 and G1 are done. M6 needs its full runs. G2, G3 and the bonus items are todo. Genie already answers in Hinglish and Hindi, but this is not measured yet.
+M1 to M5, G1 and G3 are done. M6 needs its full runs. G2 and Hinglish need a test with the real model. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
 
 ## 3. Files
 
-| Path                                                       | What it is                                                                                          |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `apps/api/src/server.ts`                                   | Starts the API on `PORT`                                                                            |
-| `apps/api/src/app.ts`                                      | Builds the Express app; tests import this                                                           |
-| `apps/api/src/dataset/schema.ts`                           | Zod schemas and types for restaurants and dishes                                                    |
-| `apps/api/src/dataset/load.ts`                             | Reads and validates the seed files; used by the seed script and the evals                           |
-| `apps/api/src/config.ts`                                   | Reads and checks environment variables from the root `.env`                                         |
-| `apps/api/src/db/schema.ts`                                | All tables                                                                                          |
-| `apps/api/src/db/client.ts`                                | Database connection and migrations                                                                  |
-| `apps/api/src/db/seed.ts`, `src/cli/seed.ts`               | Load the catalogue and the demo user                                                                |
-| `apps/api/drizzle/`                                        | Generated migrations. Change `schema.ts`, then run `pnpm db:generate`.                              |
-| `apps/api/src/domain/safety.ts`                            | The allergen and diet rules                                                                         |
-| `apps/api/src/domain/allergens.ts`                         | Turns words such as "nuts" or "doodh" into tracked allergens, and finds allergens in a chat message |
-| `apps/api/src/domain/query.ts`                             | Removes filler, meal and diet words from a search                                                   |
-| `apps/api/src/domain/untrusted.ts`                         | Replaces restaurant descriptions that try to give instructions                                      |
-| `apps/api/src/domain/commerce.ts`                          | Input schemas for search, menu, cart and orders, shared by REST and MCP                             |
-| `apps/api/src/domain/` (rest)                              | Profile, cities, delivery time, prices, order stages, text matching                                 |
-| `apps/api/src/repositories/`                               | All SQL. Queries on user data always filter by `user_id`.                                           |
-| `apps/api/src/services/search.ts`                          | Restaurant search, "no match" explanations and alternatives                                         |
-| `apps/api/src/services/menu.ts`, `views.ts`                | Menus, and how restaurants and dishes are returned                                                  |
-| `apps/api/src/services/cart.ts`, `guard.ts`                | Cart changes with all checks, and allergens remembered from chat                                    |
-| `apps/api/src/services/orders.ts`                          | Preview, place, track and cancel                                                                    |
-| `apps/api/src/services/simulator.ts`                       | Moves orders through their stages                                                                   |
-| `apps/api/src/services/accounts.ts`, `passwords.ts`        | Accounts and passwords                                                                              |
-| `apps/api/src/services/chat.ts`                            | The daily chat limit for each user                                                                  |
-| `apps/api/src/http/`                                       | Bearer token check, error responses, `rate-limit.ts` and `request-log.ts`                           |
-| `apps/api/src/routes/`                                     | REST endpoints, and `mcp.ts` for `/mcp`                                                             |
-| `apps/api/src/mcp/tools.ts`                                | The 8 tools and the descriptions a model reads                                                      |
-| `apps/api/src/mcp/outputs.ts`, `tool.ts`                   | Output schemas, and how input is checked and errors are returned                                    |
-| `apps/api/src/mcp/server.ts`                               | The MCP server and its instructions for assistants                                                  |
-| `apps/api/test/`                                           | API tests; `helpers/db.ts` makes a fresh in-process database                                        |
-| `apps/web/app/`                                            | Pages: home, login, signup, profile, chat                                                           |
-| `apps/web/app/api/`                                        | Server routes. They read the login cookie and pass calls on to the API; `chat` runs Genie.          |
-| `apps/web/components/`                                     | Chat, message, tool card, order cards, cart panel, forms                                            |
-| `apps/web/lib/genie.ts`                                    | One turn of Genie, from the user's message to the streamed reply                                    |
-| `apps/web/lib/order-gate.ts`                               | Which order is pending, and what counts as a yes                                                    |
-| `apps/web/lib/output-check.ts`                             | Adds what the reply left out before a yes                                                           |
-| `apps/web/lib/claims.ts`                                   | Removes sentences that claim an order that does not exist                                           |
-| `apps/web/lib/prompt.ts`                                   | The system prompt and its version                                                                   |
-| `apps/web/lib/model.ts`                                    | Gemini, with retries, a fallback model and recovery when a reply breaks off                         |
-| `apps/web/lib/tools.ts`                                    | Connects to the MCP server, and removes what the model must not see                                 |
-| `apps/web/lib/chat-request.ts`, `respond.ts`, `session.ts` | Checks chat messages, sends errors, keeps the login cookie                                          |
-| `apps/web/test/`                                           | Web tests. `genie.test.ts` runs a scripted model against the real API and MCP server.               |
-| `evals/src/run.ts`                                         | The eval command: options and rate limit                                                            |
-| `evals/src/runner.ts`, `report.ts`                         | Runs the intents; turns complete runs into the table in the README, with cost                       |
-| `evals/FAILURES.md`                                        | What failed in real runs, why, and what changed                                                     |
-| `tests/guardrails/`                                        | Attacks every rule, through MCP and through Genie with a disobedient model                          |
-| `render.yaml`, `apps/web/vercel.json`                      | Hosting settings. The steps are in `DEPLOY.md`.                                                     |
-| `evals/src/conversation.ts`, `checks.ts`                   | The scripted user, and the checks for each intent                                                   |
-| `evals/src/chats.ts`                                       | The three acceptance conversations                                                                  |
-| `evals/src/unfinished.ts`                                  | Saves a run after every intent, and continues it later                                              |
-| `data/`                                                    | Organisers' files. Do not edit. Never open `dishes.json` in full; use a script.                     |
-| `docs/DATASET_NOTES.md`                                    | Fields, edge cases, and sample intents with no exact match                                          |
-| `docs/DECISIONS.md`                                        | Choices made, with reasons                                                                          |
-| `docs/MCP_CLIENT_SETUP.md`                                 | How to connect MCP Inspector and Claude Desktop                                                     |
-| `.github/workflows/ci.yml`                                 | Lint, typecheck, test, build and secret scan                                                        |
-| `ARCHITECTURE.md`                                          | Full design                                                                                         |
+| Path                                                       | What it is                                                                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/server.ts`                                   | Starts the API on `PORT`                                                                                       |
+| `apps/api/src/app.ts`                                      | Builds the Express app; tests import this                                                                      |
+| `apps/api/src/dataset/schema.ts`                           | Zod schemas and types for restaurants and dishes                                                               |
+| `apps/api/src/dataset/load.ts`                             | Reads and validates the seed files; used by the seed script and the evals                                      |
+| `apps/api/src/config.ts`                                   | Reads and checks environment variables from the root `.env`                                                    |
+| `apps/api/src/db/schema.ts`                                | All tables                                                                                                     |
+| `apps/api/src/db/client.ts`                                | Database connection and migrations                                                                             |
+| `apps/api/src/db/seed.ts`, `src/cli/seed.ts`               | Load the catalogue and the demo user                                                                           |
+| `apps/api/drizzle/`                                        | Generated migrations. Change `schema.ts`, then run `pnpm db:generate`.                                         |
+| `apps/api/src/domain/safety.ts`                            | The allergen and diet rules                                                                                    |
+| `apps/api/src/domain/allergens.ts`                         | Turns words such as "nuts" or "doodh" into tracked allergens, and finds allergens in a chat message            |
+| `apps/api/src/domain/query.ts`                             | Removes filler, meal and diet words from a search                                                              |
+| `apps/api/src/domain/untrusted.ts`                         | Replaces restaurant descriptions that try to give instructions                                                 |
+| `apps/api/src/domain/commerce.ts`                          | Input schemas for search, menu, cart and orders, shared by REST and MCP                                        |
+| `apps/api/src/domain/` (rest)                              | Profile, cities, delivery time, prices, order stages, text matching                                            |
+| `apps/api/src/repositories/`                               | All SQL. Queries on user data always filter by `user_id`.                                                      |
+| `apps/api/src/services/search.ts`                          | Restaurant search, "no match" explanations and alternatives                                                    |
+| `apps/api/src/services/menu.ts`, `views.ts`                | Menus, and how restaurants and dishes are returned                                                             |
+| `apps/api/src/services/cart.ts`, `guard.ts`                | Cart changes with all checks, and allergens remembered from chat                                               |
+| `apps/api/src/services/orders.ts`                          | Preview, place, track and cancel                                                                               |
+| `apps/api/src/services/simulator.ts`                       | Moves orders through their stages, and tells listeners about it                                                |
+| `apps/api/src/services/usual.ts`                           | The meal a user orders most often                                                                              |
+| `apps/api/src/services/accounts.ts`, `passwords.ts`        | Accounts and passwords                                                                                         |
+| `apps/api/src/services/chat.ts`                            | The daily chat limit for each user                                                                             |
+| `apps/api/src/http/`                                       | Bearer token check, error responses, `rate-limit.ts`, `request-log.ts`, and `events.ts` for server-sent events |
+| `apps/api/src/routes/`                                     | REST endpoints, and `mcp.ts` for `/mcp`                                                                        |
+| `apps/api/src/mcp/tools.ts`                                | The 8 tools and the descriptions a model reads                                                                 |
+| `apps/api/src/mcp/outputs.ts`, `tool.ts`                   | Output schemas, and how input is checked and errors are returned                                               |
+| `apps/api/src/mcp/server.ts`                               | The MCP server and its instructions for assistants                                                             |
+| `apps/api/test/`                                           | API tests; `helpers/db.ts` makes a fresh in-process database                                                   |
+| `apps/web/app/`                                            | Pages: home, login, signup, profile, chat                                                                      |
+| `apps/web/app/api/`                                        | Server routes. They read the login cookie and pass calls on to the API; `chat` runs Genie.                     |
+| `apps/web/components/`                                     | Chat, message, tool card, order cards, cart panel, forms                                                       |
+| `apps/web/lib/genie.ts`                                    | One turn of Genie, from the user's message to the streamed reply                                               |
+| `apps/web/lib/order-gate.ts`                               | Which order is pending, and what counts as a yes                                                               |
+| `apps/web/lib/output-check.ts`                             | Adds what the reply left out before a yes                                                                      |
+| `apps/web/lib/claims.ts`                                   | Removes sentences that claim an order that does not exist                                                      |
+| `apps/web/lib/live-order.ts`                               | Listens to one order, and connects again when needed                                                           |
+| `apps/web/lib/language.ts`, `phrases.ts`                   | Finds the user's language; our own sentences in English, Hinglish and Hindi                                    |
+| `apps/web/lib/prompt.ts`                                   | The system prompt and its version                                                                              |
+| `apps/web/lib/model.ts`                                    | Gemini, with retries, a fallback model and recovery when a reply breaks off                                    |
+| `apps/web/lib/tools.ts`                                    | Connects to the MCP server, and removes what the model must not see                                            |
+| `apps/web/lib/chat-request.ts`, `respond.ts`, `session.ts` | Checks chat messages, sends errors, keeps the login cookie                                                     |
+| `apps/web/test/`                                           | Web tests. `genie.test.ts` runs a scripted model against the real API and MCP server.                          |
+| `evals/src/run.ts`                                         | The eval command: options and rate limit                                                                       |
+| `evals/src/runner.ts`, `report.ts`                         | Runs the intents; turns complete runs into the table in the README, with cost                                  |
+| `evals/FAILURES.md`                                        | What failed in real runs, why, and what changed                                                                |
+| `tests/guardrails/`                                        | Attacks every rule, through MCP and through Genie with a disobedient model                                     |
+| `render.yaml`, `apps/web/vercel.json`                      | Hosting settings. The steps are in `DEPLOY.md`.                                                                |
+| `evals/src/conversation.ts`, `checks.ts`                   | The scripted user, and the checks for each intent                                                              |
+| `evals/src/chats.ts`                                       | The three acceptance conversations, and four for the bonus features                                            |
+| `evals/src/unfinished.ts`                                  | Saves a run after every intent, and continues it later                                                         |
+| `data/`                                                    | Organisers' files. Do not edit. Never open `dishes.json` in full; use a script.                                |
+| `docs/DATASET_NOTES.md`                                    | Fields, edge cases, and sample intents with no exact match                                                     |
+| `docs/DECISIONS.md`                                        | Choices made, with reasons                                                                                     |
+| `docs/WALKTHROUGH.md`                                      | Answers to the four questions of the walkthrough                                                               |
+| `docs/EASY_TASKS.md`                                       | Twelve small tasks for 23 to 27 Dec                                                                            |
+| `docs/MCP_CLIENT_SETUP.md`                                 | How to connect MCP Inspector and Claude Desktop                                                                |
+| `.github/workflows/ci.yml`                                 | Lint, typecheck, test, build and secret scan                                                                   |
+| `ARCHITECTURE.md`                                          | Full design                                                                                                    |
 
 ## 4. Data model
 
@@ -95,34 +100,36 @@ All tables are in use.
 
 ## 5. Endpoints and tools
 
-| Endpoint                                 | Input                                                                                                                                                                  | Output                                                                            |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`, and `version` when hosted                                      |
-| `POST /api/auth/signup`                  | `email`, `password`, `name`, `diet`, `city`; optional `allergens`, `default_budget`, `address_text`, `lat`, `lng`                                                      | 201 with `token` and `user`                                                       |
-| `POST /api/auth/login`                   | `email`, `password`                                                                                                                                                    | `token` and `user`                                                                |
-| `POST /api/auth/logout`                  | Token                                                                                                                                                                  | 204                                                                               |
-| `GET /api/me`                            | Token                                                                                                                                                                  | `user`                                                                            |
-| `PATCH /api/me`                          | Token and any profile field except email                                                                                                                               | `user`                                                                            |
-| `POST /api/eval/token`                   | `diet`, `allergens`, `city`, optional `budget`                                                                                                                         | `{"token":"..."}`                                                                 |
-| `GET /api/restaurants`                   | Token; optional `query`, `cuisine`, `city`, `veg_only`, `max_price`, `max_eta`, `min_rating`, `spice_min`, `spice_max`, `open_now`, `sort`, `limit`, `extra_allergens` | `match`, `note`, `restaurants`, `alternatives`, `warnings`                        |
-| `GET /api/restaurants/:id/menu`          | Token; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                             | `restaurant`, `dishes`, `warnings`                                                |
-| `GET /api/cart`, `GET /api/carts/:id`    | Token                                                                                                                                                                  | `cart`                                                                            |
-| `POST /api/cart/items`                   | Token, `dish_id`; optional `quantity`, `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                      | `cart`                                                                            |
-| `PATCH /api/cart/items/:dishId`          | Token, `quantity` from 0 to 20; 0 removes the dish                                                                                                                     | `cart`                                                                            |
-| `DELETE /api/cart`                       | Token                                                                                                                                                                  | Empty `cart`                                                                      |
-| `POST /api/cart/allergens`               | Token, `text`: a chat message, up to 4000 characters                                                                                                                   | `cart`, now avoiding every allergen the text mentions                             |
-| `DELETE /api/cart/allergens`             | Token                                                                                                                                                                  | `cart`, without the allergens from chat. The profile stays.                       |
-| `POST /api/orders/preview`               | Token; optional `address_override`                                                                                                                                     | `preview` with `confirmation_id`                                                  |
-| `POST /api/orders`                       | Token, `confirmation_id`; optional `acknowledge_high_value`                                                                                                            | 201 with `order`                                                                  |
-| `GET /api/orders`, `GET /api/orders/:id` | Token                                                                                                                                                                  | Last 20 `orders`, or one `order` with `history`                                   |
-| `POST /api/orders/:id/cancel`            | Token                                                                                                                                                                  | `order`                                                                           |
-| `POST /api/chat/messages`                | Token                                                                                                                                                                  | 204, or 429 `CHAT_LIMIT_REACHED`. The web app calls it before every chat message. |
+| Endpoint                                 | Input                                                                                                                                                                  | Output                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`, and `version` when hosted                                                   |
+| `POST /api/auth/signup`                  | `email`, `password`, `name`, `diet`, `city`; optional `allergens`, `default_budget`, `address_text`, `lat`, `lng`                                                      | 201 with `token` and `user`                                                                    |
+| `POST /api/auth/login`                   | `email`, `password`                                                                                                                                                    | `token` and `user`                                                                             |
+| `POST /api/auth/logout`                  | Token                                                                                                                                                                  | 204                                                                                            |
+| `GET /api/me`                            | Token                                                                                                                                                                  | `user`                                                                                         |
+| `PATCH /api/me`                          | Token and any profile field except email                                                                                                                               | `user`                                                                                         |
+| `POST /api/eval/token`                   | `diet`, `allergens`, `city`, optional `budget`                                                                                                                         | `{"token":"..."}`                                                                              |
+| `GET /api/restaurants`                   | Token; optional `query`, `cuisine`, `city`, `veg_only`, `max_price`, `max_eta`, `min_rating`, `spice_min`, `spice_max`, `open_now`, `sort`, `limit`, `extra_allergens` | `match`, `note`, `restaurants`, `alternatives`, `warnings`                                     |
+| `GET /api/restaurants/:id/menu`          | Token; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                             | `restaurant`, `dishes`, `warnings`                                                             |
+| `GET /api/cart`, `GET /api/carts/:id`    | Token                                                                                                                                                                  | `cart`                                                                                         |
+| `POST /api/cart/items`                   | Token, `dish_id`; optional `quantity`, `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                      | `cart`                                                                                         |
+| `PATCH /api/cart/items/:dishId`          | Token, `quantity` from 0 to 20; 0 removes the dish                                                                                                                     | `cart`                                                                                         |
+| `DELETE /api/cart`                       | Token                                                                                                                                                                  | Empty `cart`                                                                                   |
+| `POST /api/cart/allergens`               | Token, `text`: a chat message, up to 4000 characters                                                                                                                   | `cart`, now avoiding every allergen the text mentions                                          |
+| `DELETE /api/cart/allergens`             | Token                                                                                                                                                                  | `cart`, without the allergens from chat. The profile stays.                                    |
+| `POST /api/orders/preview`               | Token; optional `address_override`                                                                                                                                     | `preview` with `confirmation_id`                                                               |
+| `POST /api/orders`                       | Token, `confirmation_id`; optional `acknowledge_high_value`                                                                                                            | 201 with `order`                                                                               |
+| `GET /api/orders`, `GET /api/orders/:id` | Token                                                                                                                                                                  | Last 20 `orders`, or one `order` with `history`                                                |
+| `POST /api/orders/:id/cancel`            | Token                                                                                                                                                                  | `order`                                                                                        |
+| `GET /api/orders/:id/events`             | Token                                                                                                                                                                  | Server-sent events: the `order` now and after every change, until it is delivered or cancelled |
+| `GET /api/orders/usual`                  | Token                                                                                                                                                                  | `usual`: `restaurant`, `items`, `times_ordered`, `was_last_order`; or null                     |
+| `POST /api/chat/messages`                | Token                                                                                                                                                                  | 204, or 429 `CHAT_LIMIT_REACHED`. The web app calls it before every chat message.              |
 
 "Token" means the header `Authorization: Bearer <token>`. Errors look like `{"error":{"code":"...","message":"..."}}`.
 
 `POST /mcp` is the MCP endpoint. Its 8 tools, with inputs and outputs, are in the [README](../README.md#mcp-tools). [MCP_CLIENT_SETUP.md](MCP_CLIENT_SETUP.md) shows how to connect a client.
 
-The web app has its own routes under `/api` for the browser: `auth/login`, `auth/signup`, `auth/guest`, `auth/logout`, `me` (PATCH), `cart`, `cart/allergens` (DELETE) and `chat`. They use the login cookie, never a token in the answer.
+The web app has its own routes under `/api` for the browser: `auth/login`, `auth/signup`, `auth/guest`, `auth/logout`, `me` (PATCH), `cart`, `cart/allergens` (DELETE), `orders/usual`, `orders/:id/events` and `chat`. They use the login cookie, never a token in the answer.
 
 ## 6. Guardrails
 
@@ -134,7 +141,7 @@ Built in `apps/api/src/services/orders.ts`. The steps are in [ARCHITECTURE.md](.
 
 ## 8. Agent prompt and order gate
 
-- **Prompt:** `apps/web/lib/prompt.ts`, version 3. Raise `PROMPT_VERSION` with every change and run `pnpm eval` before and after.
+- **Prompt:** `apps/web/lib/prompt.ts`, version 4. Raise `PROMPT_VERSION` with every change and run `pnpm eval` before and after.
 - **Ask or act:** the policy is in [ARCHITECTURE.md](../ARCHITECTURE.md#asking-or-acting).
 - **Order gate:** `findPendingOrder` and `isYes` in `apps/web/lib/order-gate.ts`. How it works is in [ARCHITECTURE.md](../ARCHITECTURE.md#the-order-gate).
 - **Fix problems in code first, in the prompt second.** The prompt cannot be tested without the model.
@@ -157,6 +164,7 @@ Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `POR
 | `pnpm build`         | Build both apps                                                                                                                  |
 | `pnpm eval`          | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
 | `pnpm eval --chats`  | The three acceptance conversations on the real model                                                                             |
+| `pnpm eval --bonus`  | Conversations in Hinglish and Hindi, and the usual order; about 30 model requests                                                |
 | `pnpm eval --all`    | All 40 intents. Stops at the daily quota and continues later.                                                                    |
 | `pnpm eval --report` | Writes all complete runs of the newest version into the README                                                                   |
 
@@ -166,12 +174,11 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
 - **22 Dec, deploy:** the owner follows [DEPLOY.md](../DEPLOY.md). Then check the live site with MCP Inspector and in a private browser window, and put the links into the README and `MCP_CLIENT_SETUP.md`.
-- **22 Dec after 13:30 IST:** run `pnpm eval` on the latest commit and show the result. Prompt version 3 has not been run on the real model since Genie may correct the cart after a preview and since false order claims are removed.
+- **22 Dec after 13:30 IST:** run `pnpm eval` and `pnpm eval --bonus` on the latest commit and show the results. Prompt version 4 has never been run on the real model. Fix what fails before the final runs, because the code must not change after that.
 - **22 and 23 Dec, final evals:** all 40 intents, three times. That is about 650 requests, more than one free day allows. Decided: no billing. The code of the agent and the evals must not change between the runs. About 350 requests in those two days are left for everything else. Then run `pnpm eval --report` and finish `evals/FAILURES.md`.
 - **Database:** the production branch holds test users and orders from local checks. After the deploy, use a separate Neon branch for local work. Delete the test rows in production only after the owner agrees.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
-- **Phase 8:** G3 live tracking, Hinglish evals, G2 "your usual". All due 22 Dec.
-- **Small ideas for 23-27 Dec:** plus and minus buttons in the cart panel, a list of past orders, more ways to say yes. `docs/EASY_TASKS.md` will hold the full plan, written at the end of 22 Dec.
+- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). Tasks 8 and 9 change `apps/web/lib`, so they wait until the final eval runs are over.
 
 ## 12. Decisions
 
@@ -256,5 +263,15 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | Made-up address header without a proxy | Ignored | `rate-limit` |
 | Login while the database is down | 503, and it does not count as a wrong password | `rate-limit` |
 | Secrets in a password, a search, a token or an unknown tool name | Never in the request log | `request-log` |
+| Live updates for someone else's order, an unknown one, or without a login | 404 or 401 as JSON, not a stream | `live-orders`, `routes` |
+| Order cancelled or delivered while the card is open, also from another assistant | The card changes, and the stream ends | `live-orders` |
+| Two tabs, a closed tab, a reload in the middle of a delivery | Each tab gets every update; a closed one is forgotten; a reloaded one continues | `live-orders`, checked in a browser |
+| Connection lost, or the API refuses for a while | The browser connects again, at most five times after a refusal | `live-order` |
+| Usual order is now unsafe, closed or in another city, or was cancelled | The next best meal, or none. An allergy in the same message counts too. | `usual`, `genie` |
+| "My usual" without past orders | One question, no tool | prompt only; test with the real model |
+| "Haan, do kar do", "kar do do", "हाँ, दो कर दो" | Not a yes, because "do" is two | `order-gate`, `genie` |
+| A button or a short "ok" in a Hinglish chat | The answer stays in Hinglish | `language`, `genie` |
+| A forgotten total, a false claim or the second question in a Hinglish or Hindi chat | Our sentence comes in the same language | `language`, `genie` |
+| Hindi words in a search | Translated, and never when a dish or a restaurant is named so | `search` |
 
 Headers above 16 KB are refused by Node itself, without a JSON body.

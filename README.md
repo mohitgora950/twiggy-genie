@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** the web chat, the MCP server and the REST API work, and the guardrails have their own test suite. Hosting, the full eval runs and the bonus features come next. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** the web chat, the MCP server and the REST API work, with live order tracking, the usual order and Hinglish. Hosting and the full eval runs come next. The newest features have been tested with a scripted model, and the test with the real model follows on 22 Dec. Sections marked "Phase N" are filled in when that phase is done.
 
 ## Live links
 
@@ -17,6 +17,10 @@ Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server t
 Genie shows the full price and waits. The cart on the right is always up to date.
 
 ![Genie shows an order preview with a yes button, next to the cart](docs/images/genie-chat.png)
+
+After a yes, the order card follows the delivery by itself:
+
+![An order card with the stages of the delivery, in a Hinglish chat](docs/images/live-tracking.png)
 
 The same tools also work from other assistants. [See an order placed through MCP Inspector](docs/images/mcp-inspector-order.png).
 
@@ -33,7 +37,7 @@ The same tools also work from other assistants. [See an order placed through MCP
 | G1    | Streaming replies with visible tool calls                                          |
 | G2    | Suggestions from past orders                                                       |
 | G3    | Live order tracking in the chat                                                    |
-| Bonus | Hinglish                                                                           |
+| Bonus | Hinglish and Hindi, also in the sentences our own code writes                      |
 
 ## Architecture
 
@@ -78,6 +82,7 @@ Things to try in the chat:
 - "Biryani, but I am allergic to dairy"
 - "Something nice" (Genie asks one question)
 - "Kuch meetha khilao" (Genie answers in Hinglish)
+- After an order: "New chat", then "my usual"
 
 ## Get a test token
 
@@ -181,6 +186,7 @@ Run them yourself with only a Gemini key, without a database:
 ```bash
 pnpm eval           # ten intents, about 5 minutes on the free tier
 pnpm eval --chats   # three scripted conversations
+pnpm eval --bonus   # Hinglish, Hindi and the usual order
 pnpm eval --all     # all 40 intents, about 20 minutes on the free tier
 pnpm eval --report  # puts the full runs into this file
 ```
@@ -197,7 +203,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 749 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 822 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 
@@ -225,9 +231,9 @@ ARCHITECTURE.md  Design, data model and trade-offs
 | M5 Guardrails                  | Done                                                                                           |
 | M6 Evals                       | Partial: the runner and its report cover all 40 intents, the full runs follow on 22 and 23 Dec |
 | G1 Streaming and tool trace    | Done                                                                                           |
-| G2 Preference memory           | Not done                                                                                       |
-| G3 Live order tracking         | Not done                                                                                       |
-| Bonus: Hinglish                | Partial: it works, but it is not measured yet                                                  |
+| G2 Preference memory           | Done, tested with a scripted model                                                             |
+| G3 Live order tracking         | Done, with server-sent events                                                                  |
+| Bonus: Hinglish                | Done in code, tested with a scripted model. The test with the real model follows on 22 Dec.    |
 | Bonus: time-of-day suggestions | Not done                                                                                       |
 | Bonus: voice ordering          | Not done                                                                                       |
 | Bonus: group orders            | Not done                                                                                       |
@@ -269,6 +275,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 5: guardrail test suite, check for false order claims                                        | asked for code-level guardrail tests and the check against false order claims, read the trap list                                 |
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 6: checks for all 40 intents, eval report, failure notes                                     | asked for all 40 intents in the eval code, chose to split the final runs over 22 and 23 Dec to stay in the free quota             |
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 7, first part: rate limits, request log, hosting config, deploy guide                        | asked for rate limits and safe logging, chose Render and Vercel in Singapore, will do the sign-ups and deploy myself              |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 8: live tracking, usual order, Hinglish, walkthrough answers, list of easy tasks             | To be filled in by the owner                                                                                                      |
 
 ## Known limitations
 
@@ -277,7 +284,9 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 - Genie accepts common ways to say yes in English, Hinglish and Hindi. An unusual one needs a second message, or the button.
 - In another assistant, such as Claude Desktop, the MCP server cannot see whether a person really said yes. It can only make sure that this exact cart was previewed first.
 - Allergens outside the seven tracked ones can only be matched by dish name.
-- Search matches English and Latin-script dish names, not Hindi script.
+- A search understands common Hindi food words, such as "meetha", "murgh" or "बिरयानी", but not every word in Hindi script. Genie translates the rest.
+- Buttons, cards and error messages are in English, also in a Hinglish chat.
+- Live tracking works with one API server, because the updates are passed on in memory.
 - Each user can send 40 chat messages a day, so one person cannot use up the free quota. Everyone who uses the demo login shares its 40.
 - Starting again as a new guest gives 40 new chat messages. At most 60 test tokens and guests a minute can be created from one address.
 - All visitors of the web app reach the API from the web server's address, so they share the limits for guests, sign-ups and wrong passwords.
