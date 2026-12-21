@@ -150,15 +150,16 @@ Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `POR
 | `pnpm eval`         | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
 | `pnpm eval --chats` | The three acceptance conversations on the real model                                                                             |
 
-Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. They stay under 15 requests a minute, the free limit. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
+Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits are 15 requests a minute, which the runner respects, and 500 requests a day for each model. Ten intents use about 55 requests. When the day's quota is gone, the runner stops and saves nothing. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
 
 ## 11. To do next
 
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
 - **Phase 5:** the guardrail suite in `tests/guardrails/`, and a check in `output-check.ts` that corrects a false "order placed" claim.
-- **Phase 6:** all 40 intents, three times, with cost. Commit the final results, put them in the README and write `evals/FAILURES.md`.
+- **Phase 6:** all 40 intents, three times, with cost. That is about 650 requests, more than one free day allows, so spread the runs over two days or use a paid key. Commit the final results, put them in the README and write `evals/FAILURES.md`.
 - **Phase 7, database:** move local test data to a separate Neon branch, so production has only the seed data and the demo user. The production branch now holds test users and orders from local checks. Point the local `.env` at the new branch and delete the test rows in production.
 - **Phase 7, limits:** add rate limits to login, signup, test tokens, guest logins and chat. Every guest click creates a user.
+- **Phase 7, quota:** the hosted demo shares the same 500 free requests a day. Use a paid key, or a separate project for evals, before the judges come.
 - **Phase 7, hosting:** the chat route may run for 60 seconds, so check the limit of the host.
 - **Phase 8:** G3 live tracking, Hinglish evals, G2 "your usual". All due 22 Dec.
 - **Small ideas for 23-27 Dec:** plus and minus buttons in the cart panel, a list of past orders, more ways to say yes. `docs/EASY_TASKS.md` will hold the full plan, written at the end of 22 Dec.
