@@ -12,3 +12,6 @@ next-env.d.ts
 
 *.log
 .DS_Store
+
+# eval runs; the final ones are added by name
+evals/results/

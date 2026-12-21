@@ -15,7 +15,8 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
     "seed": "pnpm --filter @twiggy/api seed",
-    "db:generate": "pnpm --filter @twiggy/api db:generate"
+    "db:generate": "pnpm --filter @twiggy/api db:generate",
+    "eval": "pnpm --filter @twiggy/evals eval"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

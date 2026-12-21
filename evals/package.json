@@ -1,0 +1,16 @@
+{
+  "name": "@twiggy/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/provider": "^3.0.19",
+    "ai": "^6.0.351",
+    "tsx": "^4.23.16",
+    "zod": "^3.25.76"
+  }
+}
