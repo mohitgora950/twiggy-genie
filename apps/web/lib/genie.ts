@@ -13,6 +13,7 @@ import {
 } from 'ai';
 import { callApi } from './api';
 import { claimFilter } from './claims';
+import { languageOf, type Language } from './language';
 import { DailyQuotaError, ModelBusyError } from './model';
 import { findPendingOrder, isYes, type PendingOrder } from './order-gate';
 import {
@@ -21,8 +22,8 @@ import {
   missingAlternatives,
   missingFromReply,
   missingSecondQuestion,
-  NOTHING_ORDERED,
 } from './output-check';
+import { PHRASES } from './phrases';
 import { systemPrompt } from './prompt';
 import { connectMcp, forModel, genieTools } from './tools';
 import {
@@ -172,6 +173,7 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
     readUsual(apiUrl, token),
   ]);
 
+  const language = languageOf(messages.filter((m) => m.role === 'user').map(messageText));
   const pending = findPendingOrder(messages);
   const confirmed = pending && isYes(text, pending.total) ? pending : null;
   const orderedBefore = pending === null && messages.some(hasOrder);
@@ -191,7 +193,7 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
       };
       const result = streamText({
         model,
-        system: systemPrompt(profile, { knowsUsual: usual !== null }),
+        system: systemPrompt(profile, { knowsUsual: usual !== null, language }),
         messages: modelMessages,
         tools,
         abortSignal: signal,
@@ -261,10 +263,12 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
       show(claims.end());
       if (failed) console.error('Genie:', describeError(lastError));
 
-      const additions = finishReply(reply, steps, profile, confirmed);
+      const additions = finishReply(reply, steps, profile, confirmed, language);
       if (claims.dropped() && !orderIsReal(steps, confirmed, orderedBefore)) {
         console.warn('Genie: dropped a claim about an order that does not exist');
-        if (!(confirmed && askedForSecondYes(steps))) additions.unshift(NOTHING_ORDERED);
+        if (!(confirmed && askedForSecondYes(steps))) {
+          additions.unshift(PHRASES[language].nothingOrdered);
+        }
       }
       if (additions.length > 0) {
         const id = generateId();
@@ -286,18 +290,23 @@ function finishReply(
   steps: StepResult<ToolSet>[],
   profile: Profile,
   confirmed: PendingOrder | null,
+  language: Language,
 ): string[] {
-  if (confirmed && askedForSecondYes(steps)) return missingSecondQuestion(reply, confirmed.total);
+  if (confirmed && askedForSecondYes(steps)) {
+    return missingSecondQuestion(reply, confirmed.total, language);
+  }
   const order = resultOf<Order>(steps, 'place_order');
-  if (order) return reply.trim() ? [] : [describeOrder(order)];
+  if (order) return reply.trim() ? [] : [describeOrder(order, language)];
   const preview = resultOf<Preview>(steps, 'preview_order');
   if (preview) {
     return reply.trim()
-      ? missingFromReply(reply, preview, profile.default_budget)
-      : [describePreview(preview, profile.default_budget)];
+      ? missingFromReply(reply, preview, profile.default_budget, language)
+      : [describePreview(preview, profile.default_budget, language)];
   }
   const search = resultOf<SearchResult>(steps, 'search_restaurants');
-  if (search && !resultOf(steps, 'add_to_cart')) return missingAlternatives(reply, search);
+  if (search && !resultOf(steps, 'add_to_cart')) {
+    return missingAlternatives(reply, search, language);
+  }
   return [];
 }
 

@@ -196,6 +196,63 @@ it('offers real dishes when the model only says that nothing fits', async () => 
   expect(text).toMatch(/These are safe for you: .+ from .+ for ₹\d+/);
 });
 
+describe('Hinglish and Hindi', () => {
+  const rules = (options: { prompt: unknown[] } | undefined) => JSON.stringify(options?.prompt[0]);
+
+  it('tells the model the language, and keeps it through a button', async () => {
+    const first = scripted(add(1), preview, 'Yeh lijiye.');
+    const { text } = await ask('bhai ek dosa khilao', first.model);
+    expect(rules(first.seen[0])).toContain('The user writes Hinglish');
+    // The reply forgot everything important, so our code adds it in the same language.
+    expect(text).toMatch(/^Yeh lijiye\.\n+Total ₹\d+ hai: khana/);
+    expect(text).toContain('Kya main yeh order kar doon?');
+    expect(text).not.toMatch(/The total|Shall I/);
+
+    const second = scripted(place, new Error('down'));
+    const done = await ask('Yes, place the order', second.model);
+    expect(rules(second.seen[0])).toContain('The user writes Hinglish');
+    expect(done.text).toContain('se aapka order ho gaya');
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('corrects a false claim in Hinglish', async () => {
+    const { text } = await ask('ek dosa mangwa do', scripted('Aapka order ho gaya hai!').model);
+    expect(text).toBe(
+      'Abhi tak kuch order nahi hua hai. Order tabhi hoga jab aap final price dekhkar haan kahenge.',
+    );
+  });
+
+  it('orders two, not one, after "haan, do kar do"', async () => {
+    await ask('ek dosa chahiye', scripted(add(1), preview, 'Kar doon?').model);
+    const two: Step = [
+      ['add_to_cart', { dish_id: dish.id, quantity: 2, mode: 'set' }],
+      ['preview_order', {}],
+    ];
+    const { model, offered } = scripted(two, 'Do dosa. Kar doon?');
+    await ask('haan, do kar do', model);
+    expect(offered(0)).not.toContain('place_order');
+    expect(await orders()).toEqual([]);
+    await ask('haan, order kar do', scripted(place, 'Ho gaya.').model);
+    expect((await orders())[0]?.items).toMatchObject([{ quantity: 2 }]);
+  });
+
+  it('asks twice above ₹2,000 in Hindi', async () => {
+    await ask('दस डोसा चाहिए', scripted(add(10), preview, 'ठीक है?').model);
+    const { text } = await ask('हाँ', scripted(place, 'एक मिनट।').model);
+    expect(text).toContain('बड़ी रकम है');
+    expect(await orders()).toEqual([]);
+  });
+
+  it('blocks an allergen that was mentioned in Hinglish', async () => {
+    const milky = pickDish((d) => d.allergens.includes('dairy'));
+    const { calls } = await ask(
+      'mujhe doodh se allergy hai, kuch khilao',
+      scripted(add(1, milky.id), 'Yeh nahi ho sakta.').model,
+    );
+    expect(calls[0]?.output).toMatchObject({ error: { code: 'ALLERGEN_BLOCKED' } });
+  });
+});
+
 describe('the usual order', () => {
   const lastText = ({ prompt }: { prompt: unknown[] }) => JSON.stringify(prompt.at(-1));
   const system = ({ prompt }: { prompt: unknown[] }) => JSON.stringify(prompt[0]);
