@@ -310,7 +310,7 @@ Gemini's free tier is often busy, and it can also stop in the middle of a senten
 | It calls an unknown tool or sends broken arguments | The error goes back to the model, which corrects itself                      |
 | It keeps calling tools                             | It must write a reply after 8 steps                                          |
 
-When the quota of every model is used up, the user reads "Genie is busy, try again in a minute." The provider's own error goes only to the server log.
+When every model stays busy or hits its limit per minute, the user reads "Genie is busy, try again in a minute." When every model has used its daily quota, it says "Genie has reached today's limit, please try again tomorrow afternoon." The provider's own error goes only to the server log.
 
 **Daily chat limit:** the chat route first calls `POST /api/chat/messages`, which counts the message or refuses it with `CHAT_LIMIT_REACHED`. It counts in one SQL statement, so parallel messages cannot pass the limit. The limit is `CHAT_DAILY_LIMIT`, and the day starts at midnight in India. The cart, orders and the MCP server need no model of ours, so they are never limited.
 

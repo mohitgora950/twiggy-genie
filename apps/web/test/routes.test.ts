@@ -181,7 +181,10 @@ describe('chat', () => {
     expect((await chat(request({ messages: [says('hi')] }))).status).toBe(200);
   });
 
-  it.each(['PerDay', 'PerMinute'])('stays friendly when the %s quota is used up', async (quota) => {
+  it.each([
+    ['PerDay', "Genie has reached today's limit, please try again tomorrow afternoon."],
+    ['PerMinute', 'Genie is busy, try again in a minute.'],
+  ])('stays friendly when the %s quota is used up', async (quota, text) => {
     const reason = {
       code: 429,
       message: 'You exceeded your current quota, please check your plan and billing details.',
@@ -199,7 +202,7 @@ describe('chat', () => {
       responseBody: JSON.stringify({ error: reason }),
     });
     const answer = await (await chat(request({ messages: [says('hi')] }))).text();
-    expect(answer).toContain('"errorText":"Genie is busy, try again in a minute."');
+    expect(answer).toContain(`"errorText":"${text}"`);
     expect(answer).not.toMatch(/quota|billing|RESOURCE|429|googleapis|test-key/i);
   });
 

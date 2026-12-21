@@ -15,6 +15,9 @@ export class ModelBusyError extends Error {
   }
 }
 
+/** Every model has used up its daily quota, so waiting a minute cannot help. */
+export class DailyQuotaError extends ModelBusyError {}
+
 /** The model accepted the request but sent nothing useful. Trying again usually helps. */
 class BadReplyError extends Error {}
 
@@ -220,6 +223,7 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
           lastError = error;
         }
       }
+      if (wait === Infinity) throw new DailyQuotaError(lastError);
       await pause(wait, lastError, signal);
     }
   }

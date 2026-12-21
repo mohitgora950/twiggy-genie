@@ -241,7 +241,7 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | Model copies the real confirmation id without a yes | No order | `genie` |
 | A step that cannot be shown, for example from an older saved chat | One grey line; the rest of the chat still works | checked by hand in a browser |
 | No connection, a very long word, or HTML and links in a reply | A clear message; the page keeps its width; nothing runs or opens | checked by hand in a browser |
-| Model quota used up, for the day or the minute, also in the middle of a turn | "Genie is busy, try again in a minute." No detail of the real error, and the cart is kept | `routes`, `genie` |
+| Model quota used up, for the day or the minute, also in the middle of a turn | "Try again in a minute", or "tomorrow afternoon" when every daily quota is gone. No error details; the cart is kept | `routes`, `genie`, `model` |
 | More chat messages than the daily limit, also sent at the same moment or after a new login | 429 `CHAT_LIMIT_REACHED` before the model is asked. The cart, orders and MCP still work. | `chat-limit`, `routes` |
 | Messages that are refused anyway, such as empty ones | They do not count | `routes` |
 | Eval run stopped by the quota, by hand or by a crash | The same command continues it. Changed code or a damaged file is refused. | `evals/test/unfinished` |

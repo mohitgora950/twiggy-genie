@@ -180,7 +180,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 619 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 620 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 

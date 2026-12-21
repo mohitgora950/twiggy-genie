@@ -5,7 +5,14 @@ import {
 } from '@ai-sdk/provider';
 import { convertArrayToReadableStream, convertReadableStreamToArray } from 'ai/test';
 import { describe, expect, it } from 'vitest';
-import { DAILY_QUOTA, geminiModels, ModelBusyError, retryDelay, withRetry } from '../lib/model';
+import {
+  DAILY_QUOTA,
+  DailyQuotaError,
+  geminiModels,
+  ModelBusyError,
+  retryDelay,
+  withRetry,
+} from '../lib/model';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -190,6 +197,21 @@ describe('withRetry', () => {
     });
     await expect(model.doStream({ prompt: [] })).rejects.toBeInstanceOf(ModelBusyError);
     expect(reasons).toEqual([DAILY_QUOTA]);
+  });
+
+  it('says that the day is over only when every model has used its daily quota', async () => {
+    const day = apiError(429, '{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');
+    const minute = apiError(429, '{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel"}');
+    const failure = (...errors: Error[]) =>
+      retrying(errors.map((error, i) => fakeModel(`m${i}`, [error]).model))
+        .read()
+        .catch((error: unknown) => error);
+    expect(await failure(day, day)).toBeInstanceOf(DailyQuotaError);
+    for (const errors of [[minute], [day, minute], [minute, day], [day, apiError(503)]]) {
+      const error = await failure(...errors);
+      expect(error).toBeInstanceOf(ModelBusyError);
+      expect(error).not.toBeInstanceOf(DailyQuotaError);
+    }
   });
 
   it('reports a wrong key at once', async () => {

@@ -12,7 +12,7 @@ import {
   type UIMessageChunk,
 } from 'ai';
 import { callApi } from './api';
-import { ModelBusyError } from './model';
+import { DailyQuotaError, ModelBusyError } from './model';
 import { findPendingOrder, isYes, type PendingOrder } from './order-gate';
 import {
   describeOrder,
@@ -106,6 +106,9 @@ async function toModelMessages(
 }
 
 export function errorText(error: unknown): string {
+  if (error instanceof DailyQuotaError) {
+    return "Genie has reached today's limit, please try again tomorrow afternoon.";
+  }
   if (error instanceof ModelBusyError) return 'Genie is busy, try again in a minute.';
   return 'Something went wrong on our side. Please try again.';
 }
