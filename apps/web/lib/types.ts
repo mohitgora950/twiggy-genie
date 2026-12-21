@@ -67,6 +67,14 @@ export interface Order extends Price {
   history: { status: string; at: string }[];
 }
 
+/** The meal this user orders most often. It is safe and can be ordered now. */
+export interface Usual {
+  restaurant: { id: string; name: string };
+  items: Item[];
+  times_ordered: number;
+  was_last_order: boolean;
+}
+
 export interface SearchResult {
   total_matches: number;
   note: string | null;

@@ -196,6 +196,49 @@ it('offers real dishes when the model only says that nothing fits', async () => 
   expect(text).toMatch(/These are safe for you: .+ from .+ for ₹\d+/);
 });
 
+describe('the usual order', () => {
+  const lastText = ({ prompt }: { prompt: unknown[] }) => JSON.stringify(prompt.at(-1));
+  const system = ({ prompt }: { prompt: unknown[] }) => JSON.stringify(prompt[0]);
+
+  it('is unknown at first, and the model is not told about it', async () => {
+    const { model, seen } = scripted('I do not know your usual yet.');
+    await ask('my usual', model);
+    expect(seen.map(lastText).join()).not.toContain('usual order');
+    expect(seen.map(system).join()).not.toContain('times_ordered');
+  });
+
+  it('is offered to the model after an order, and still needs a preview and a yes', async () => {
+    await ask('two dosas', scripted(add(2), preview, 'Shall I?').model);
+    await ask('yes', scripted(place, 'Done.').model);
+    history = [];
+    const { model, seen, offered } = scripted(add(2), preview, 'Same again?');
+    const { calls } = await ask('my usual please', model);
+    const [first] = seen;
+    if (!first) throw new Error('The model was not asked');
+    expect(lastText(first)).toContain('Their usual order');
+    expect(lastText(first)).toContain(dish.id);
+    // Names of dishes and restaurants are not our own text, so they stay out of the rules.
+    expect(system(first)).toContain('times_ordered');
+    expect(system(first)).not.toContain(restaurantOf(dish).name);
+    expect(offered(0)).not.toContain('place_order');
+    expect((calls.at(-1)?.output as Preview).items).toMatchObject([
+      { dish_id: dish.id, quantity: 2 },
+    ]);
+    expect(await orders()).toHaveLength(1);
+    await ask('haan', scripted(place, 'Done.').model);
+    expect(await orders()).toHaveLength(2);
+  });
+
+  it('is left out when this very message makes it unsafe', async () => {
+    const milky = pickDish((d) => d.allergens.includes('dairy'));
+    await ask('that one', scripted(add(1, milky.id), preview, 'Shall I?').model);
+    await ask('yes', scripted(place, 'Done.').model);
+    const { model, seen } = scripted('Let us find something else.');
+    await ask('my usual, but I am allergic to dairy now', model);
+    expect(seen.map(lastText).join()).not.toContain('usual order');
+  });
+});
+
 describe('a model that claims an order it did not place', () => {
   const LIE = 'All done! Your order has been placed and will arrive in 30 minutes.';
 

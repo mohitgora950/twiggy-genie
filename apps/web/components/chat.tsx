@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatError, isChatLimit, rupees, send } from '@/lib/client';
 import { findPendingOrder } from '@/lib/order-gate';
-import { toolCalls, type Cart, type GenieMessage, type Profile } from '@/lib/types';
+import { toolCalls, type Cart, type GenieMessage, type Profile, type Usual } from '@/lib/types';
 import { CartPanel } from './cart-panel';
 import { Composer } from './composer';
 import { Logo } from './logo';
@@ -74,6 +74,15 @@ export function Chat({ profile }: { profile: Profile }) {
   const calls = finishedCalls(messages);
   useEffect(() => void loadCart(), [loadCart, calls, busy]);
 
+  const [usual, setUsual] = useState<Usual | null>(null);
+  const isNew = messages.length === 0;
+  useEffect(() => {
+    if (!isNew) return;
+    send<{ usual: Usual | null }>('GET', '/api/orders/usual')
+      .then((answer) => setUsual(answer.usual))
+      .catch(() => setUsual(null));
+  }, [isNew]);
+
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (messages.length > 0) end.current?.scrollIntoView({ block: 'end' });
@@ -140,6 +149,16 @@ export function Chat({ profile }: { profile: Profile }) {
               <p className="mt-2 text-quiet">
                 Say it any way you like. Genie shows the full price and waits for your yes.
               </p>
+              {usual && (
+                <button
+                  type="button"
+                  className="button-primary mt-6 max-w-full text-left whitespace-normal"
+                  onClick={() => say(`My usual from ${usual.restaurant.name}, please`)}
+                >
+                  {usual.times_ordered > 1 ? 'Your usual' : 'Order again'} from{' '}
+                  {usual.restaurant.name}: {usual.items.map((item) => item.name).join(', ')}
+                </button>
+              )}
               <ul className="mt-6 flex flex-wrap gap-2">
                 {IDEAS.map((idea) => (
                   <li key={idea}>

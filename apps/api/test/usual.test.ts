@@ -42,6 +42,7 @@ describe('the usual order', () => {
       restaurant: { id: dosa.restaurant_id, name: restaurantOf(dosa).name },
       items: [{ dish_id: dosa.id, name: dosa.name, price: dosa.price, quantity: 2 }],
       times_ordered: 1,
+      was_last_order: true,
     });
   });
 
@@ -50,7 +51,7 @@ describe('the usual order', () => {
     await order([side.id, 3], [dosa.id, 1]);
     await order([cheesy.id, 1]);
     const found = await usual();
-    expect(found.times_ordered).toBe(2);
+    expect(found).toMatchObject({ times_ordered: 2, was_last_order: false });
     expect(found.items).toHaveLength(2);
     expect(found.items).toContainEqual(expect.objectContaining({ dish_id: side.id, quantity: 3 }));
   });

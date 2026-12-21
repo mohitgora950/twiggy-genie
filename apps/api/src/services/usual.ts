@@ -20,8 +20,9 @@ function mealKey({ restaurantId, items }: NamedOrder): string {
  */
 export async function getUsual(db: Database, user: User) {
   const meals = new Map<string, { latest: NamedOrder; times: number }>();
-  for (const order of await listOrders(db, user.id, ORDERS_TO_READ)) {
-    if (order.status === 'CANCELLED') continue;
+  const all = await listOrders(db, user.id, ORDERS_TO_READ);
+  const orders = all.filter(({ status }) => status !== 'CANCELLED');
+  for (const order of orders) {
     const key = mealKey(order);
     const meal = meals.get(key);
     // Newest first, so the first one seen is the latest.
@@ -44,7 +45,8 @@ export async function getUsual(db: Database, user: User) {
     });
     if (items.length === latest.items.length) {
       const restaurant = { id: latest.restaurantId, name: latest.restaurantName };
-      return { restaurant, items, times_ordered: times };
+      // "Same as last time" is only this meal if it really was the last one.
+      return { restaurant, items, times_ordered: times, was_last_order: latest === orders[0] };
     }
   }
   return null;

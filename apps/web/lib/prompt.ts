@@ -1,13 +1,23 @@
 import type { Profile } from './types';
 
 /** Change this with every change to the text, so eval results can be compared. */
-export const PROMPT_VERSION = 3;
+export const PROMPT_VERSION = 4;
+
+/** Only for users who have ordered before. The order itself is in the note next to the cart. */
+const USUAL = `
+USUAL
+- The note next to the cart has the order this user makes most often.
+- "My usual", "the regular", "wahi wala": add exactly those dishes and quantities and call preview_order, all in one step. Do not search. "Same as last time" means this too, but only if was_last_order is true. If it is false, ask which dish they mean.
+- If the message names nothing to search for ("something nice", "I'm hungry"), offer it in your one question and call no tool: "Your usual from <restaurant>, <dish>? Or something different today?" If they say yes to that, add it and call preview_order.
+- Say "your usual" only if times_ordered is 2 or more. If it is 1, say "what you had last time".
+- When they ask for something else, do not mention it.
+`;
 
 /**
  * Only the user's own profile is put in here, never text from a restaurant.
  * Safety does not depend on this prompt: the API enforces every rule again.
  */
-export function systemPrompt(profile: Profile): string {
+export function systemPrompt(profile: Profile, { knowsUsual }: { knowsUsual: boolean }): string {
   const user = {
     diet: profile.diet,
     allergens: [...profile.allergens, ...profile.untracked_allergens],
@@ -24,8 +34,9 @@ First decide if the message names something to search for: a dish, a cuisine, a 
   "something nice" -> "Happy to help! What are you in the mood for: something spicy, a light meal, or a dessert?"
   "I'm hungry", "you choose" -> the same kind of question.
   "make it two" with an empty cart and no dish suggested before -> "Your cart is empty. Which dish would you like two of?"
+  "my usual" with no usual order in the note -> "I do not know your usual yet. What do you feel like today?"
 - It does: act at once, without asking. "A light lunch", "a dessert under 150", "jain food" and "chicken biryani for two" are enough. Never ask about diet, allergens, budget or address: you know them.
-
+${knowsUsual ? USUAL : ''}
 FIND
 - Search with filters: spicy means spice_min 3, light or mild means spice_max 1, "under X" means max_price X, "in 30 minutes" means max_eta 30. Put the dish in query, or the cuisine in cuisine. "Chinese food" is a cuisine.
 - The user's diet and allergens are applied for you. If the user asks for a dish that contains their allergen or breaks their diet, say so in one line and search for something close that is safe.

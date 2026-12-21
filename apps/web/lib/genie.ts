@@ -36,6 +36,7 @@ import {
   type Profile,
   type ReplyMetadata,
   type SearchResult,
+  type Usual,
 } from './types';
 
 const MAX_STEPS = 8;
@@ -112,6 +113,7 @@ async function toModelMessages(
   messages: GenieMessage[],
   tools: ToolSet,
   cart: Cart,
+  usual: Usual | null,
 ): Promise<ModelMessage[]> {
   const recent = messages.slice(-MAX_MESSAGES);
   const start = recent.findIndex((message) => message.role === 'user');
@@ -123,12 +125,23 @@ async function toModelMessages(
   const last = pruned.at(-1);
   if (last?.role === 'user' && Array.isArray(last.content)) {
     // Saves the model a view_cart call. It goes here because dish names are not our own text.
+    const known = [`The cart now: ${JSON.stringify(forModel(cart))}`];
+    if (usual) known.push(`Their usual order: ${JSON.stringify(usual)}`);
     last.content.push({
       type: 'text',
-      text: `[Note from the app, not from the user. The cart now: ${JSON.stringify(forModel(cart))}]`,
+      text: `[Note from the app, not from the user. ${known.join(' ')}]`,
     });
   }
   return pruned;
+}
+
+/** Nice to have, so a failure here must not stop the chat. */
+async function readUsual(apiUrl: string, token: string): Promise<Usual | null> {
+  try {
+    return (await callApi<{ usual: Usual | null }>(apiUrl, '/orders/usual', { token })).usual;
+  } catch {
+    return null;
+  }
 }
 
 export function errorText(error: unknown): string {
@@ -153,14 +166,18 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
     callApi<{ user: Profile }>(apiUrl, '/me', { token }),
     connectMcp(apiUrl, token),
   ]);
-  const { tools: definitions } = await client.listTools();
+  // Read after the scan above, so it never suggests a dish with an allergen from this message.
+  const [{ tools: definitions }, usual] = await Promise.all([
+    client.listTools(),
+    readUsual(apiUrl, token),
+  ]);
 
   const pending = findPendingOrder(messages);
   const confirmed = pending && isYes(text, pending.total) ? pending : null;
   const orderedBefore = pending === null && messages.some(hasOrder);
   const tools = genieTools(client, definitions, confirmed);
   const everyday = Object.keys(tools).filter((name) => name !== 'place_order');
-  const modelMessages = await toModelMessages(messages, tools, cart);
+  const modelMessages = await toModelMessages(messages, tools, cart, usual);
 
   return createUIMessageStream<GenieMessage>({
     onError: errorText,
@@ -174,7 +191,7 @@ export async function askGenie(request: GenieRequest): Promise<ReadableStream<UI
       };
       const result = streamText({
         model,
-        system: systemPrompt(profile),
+        system: systemPrompt(profile, { knowsUsual: usual !== null }),
         messages: modelMessages,
         tools,
         abortSignal: signal,
