@@ -4,9 +4,13 @@ import { z } from 'zod';
 
 const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
+/** One message takes about 2 model requests, so this is about a tenth of the free daily quota. */
+export const DEFAULT_CHAT_DAILY_LIMIT = 40;
+
 const configSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
   SIM_SPEED: z.coerce.number().positive().max(10_000).default(10),
+  CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(DEFAULT_CHAT_DAILY_LIMIT),
   DATABASE_URL: z
     .string({ required_error: 'is missing' })
     .regex(/^postgres(ql)?:\/\//, 'must start with postgresql://'),

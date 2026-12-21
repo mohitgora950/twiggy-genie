@@ -23,6 +23,11 @@ export function travelMinutes(from: Point, to: Point): number {
   return Math.ceil((distanceKm(from, to) / RIDER_SPEED_KMH) * 60);
 }
 
+/** The calendar day in India, such as "2026-12-21". */
+export function indiaDate(now: Date): string {
+  return new Date(now.getTime() + INDIA_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+}
+
 function toMinutes(time: string): number {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
   return hours * 60 + minutes;

@@ -12,9 +12,12 @@ const simulator = createSimulator(db, { speed: config.SIM_SPEED });
 // and keep serving, because one failed background task must not stop the API.
 process.on('unhandledRejection', (reason) => logError(reason));
 
-createApp(db, simulator).listen(config.PORT, (error) => {
-  if (error) throw error;
-  console.log(`Twiggy API listening on http://localhost:${config.PORT}`);
-  // The API starts even if the database is still waking up.
-  void simulator.resume();
-});
+createApp(db, simulator, { chatDailyLimit: config.CHAT_DAILY_LIMIT }).listen(
+  config.PORT,
+  (error) => {
+    if (error) throw error;
+    console.log(`Twiggy API listening on http://localhost:${config.PORT}`);
+    // The API starts even if the database is still waking up.
+    void simulator.resume();
+  },
+);

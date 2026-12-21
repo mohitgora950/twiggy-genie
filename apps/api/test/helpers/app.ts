@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
+import { createApp, type AppOptions } from '../../src/app.js';
 import type { Database } from '../../src/db/client.js';
 import { createSimulator, type Clock } from '../../src/services/simulator.js';
 
@@ -34,8 +34,12 @@ export function createTestClock() {
   };
 }
 
-export function createTestApp(db: Database, clock: Clock = createTestClock().clock) {
-  return createApp(db, createSimulator(db, { speed: 1, clock }));
+export function createTestApp(
+  db: Database,
+  clock: Clock = createTestClock().clock,
+  options?: AppOptions,
+) {
+  return createApp(db, createSimulator(db, { speed: 1, clock }), options);
 }
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
