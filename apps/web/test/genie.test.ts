@@ -239,6 +239,12 @@ describe('what Genie must not forget', () => {
   });
 });
 
+it('offers real dishes when the model only says that nothing fits', async () => {
+  const search: Step = [['search_restaurants', { query: 'unicorn curry' }]];
+  const { text } = await ask('unicorn curry', scripted(search, 'Sorry, we have none.').model);
+  expect(text).toMatch(/These are safe for you: .+ from .+ for ₹\d+/);
+});
+
 describe('safety without help from the model', () => {
   it('blocks an allergen that was mentioned only in chat', async () => {
     const soy = pickDish((d) => d.allergens.includes('soy'));

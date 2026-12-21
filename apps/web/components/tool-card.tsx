@@ -1,4 +1,4 @@
-import { labelFor } from '@/lib/tool-labels';
+import { labelFor, type CallState } from '@/lib/tool-labels';
 import { isToolError, type ToolCall } from '@/lib/types';
 
 const MAX_JSON = 3000;
@@ -15,12 +15,11 @@ function Json({ title, value }: { title: string; value: unknown }) {
   );
 }
 
-export type CallState = 'running' | 'done' | 'failed';
-
 /** One tool call: a readable line that opens to show exactly what was sent and returned. */
-export function ToolCard({ call, state }: { call: ToolCall; state: CallState }) {
-  const { title, detail, result } = labelFor(call);
-  const refused = state === 'failed' || isToolError(call.output);
+export function ToolCard({ call, ...props }: { call: ToolCall; state: CallState }) {
+  const state = isToolError(call.output) ? 'failed' : props.state;
+  const { title, detail, result } = labelFor(call, state);
+  const refused = state === 'failed';
   const mark = state === 'running' ? '…' : refused ? '!' : '✓';
   const markStyle = refused ? 'bg-marigold-soft text-marigold' : 'bg-leaf-soft text-leaf-dark';
   return (
@@ -35,8 +34,6 @@ export function ToolCard({ call, state }: { call: ToolCall; state: CallState }) 
         <span className="min-w-0">
           <span className="font-semibold text-ink">{title}</span>
           {detail && <span> · {detail}</span>}
-          {state === 'running' && <span> · working…</span>}
-          {state === 'failed' && <span> · could not be used</span>}
           {result && <span className="block break-words">{result}</span>}
         </span>
       </summary>

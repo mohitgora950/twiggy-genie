@@ -1,5 +1,14 @@
 import { rupees } from './client';
-import { isToolError, type Cart, type Order, type Preview, type ToolCall } from './types';
+import {
+  isToolError,
+  type Cart,
+  type Order,
+  type Preview,
+  type SearchResult,
+  type ToolCall,
+} from './types';
+
+export type CallState = 'running' | 'done' | 'failed';
 
 interface Label {
   title: string;
@@ -9,15 +18,21 @@ interface Label {
   result: string;
 }
 
-const TITLES: Record<string, string> = {
-  search_restaurants: 'Searched restaurants',
-  get_menu: 'Read a menu',
-  add_to_cart: 'Changed the cart',
-  view_cart: 'Checked the cart',
-  preview_order: 'Checked the price',
-  place_order: 'Placed the order',
-  track_order: 'Checked the order',
-  cancel_order: 'Cancelled the order',
+const titles = (running: string, done: string, failed: string) => ({ running, done, failed });
+/** "Placed the order" must never stand next to an order that was refused. */
+const TITLES: Record<string, Record<CallState, string>> = {
+  search_restaurants: titles(
+    'Searching restaurants',
+    'Searched restaurants',
+    'Could not search restaurants',
+  ),
+  get_menu: titles('Reading a menu', 'Read a menu', 'Could not read the menu'),
+  add_to_cart: titles('Changing the cart', 'Changed the cart', 'Did not change the cart'),
+  view_cart: titles('Checking the cart', 'Checked the cart', 'Could not check the cart'),
+  preview_order: titles('Checking the price', 'Checked the price', 'Could not check the price'),
+  place_order: titles('Placing the order', 'Placed the order', 'Did not place the order yet'),
+  track_order: titles('Checking the order', 'Checked the order', 'Could not check the order'),
+  cancel_order: titles('Cancelling the order', 'Cancelled the order', 'Did not cancel the order'),
 };
 
 function describeFilters(input: Record<string, unknown>): string {
@@ -36,10 +51,15 @@ function describeFilters(input: Record<string, unknown>): string {
 }
 
 function describeResult(name: string, output: unknown): string {
-  if (isToolError(output)) return output.error.message;
+  if (isToolError(output)) {
+    // The other messages help a person too. This one tells an assistant what to send next.
+    return output.error.code === 'HIGH_VALUE_NEEDS_USER_CONFIRMATION'
+      ? 'The total is above ₹2,000, so Genie asks you once more'
+      : output.error.message;
+  }
   switch (name) {
     case 'search_restaurants': {
-      const { total_matches, note } = output as { total_matches: number; note: string | null };
+      const { total_matches, note } = output as SearchResult;
       return note ?? `${total_matches} ${total_matches === 1 ? 'restaurant' : 'restaurants'} found`;
     }
     case 'get_menu': {
@@ -64,9 +84,9 @@ function describeResult(name: string, output: unknown): string {
 }
 
 /** Turns a tool call into words that a person who does not write code can follow. */
-export function labelFor({ name, input, output }: ToolCall): Label {
+export function labelFor({ name, input, output }: ToolCall, state: CallState): Label {
   return {
-    title: TITLES[name] ?? name,
+    title: TITLES[name]?.[state] ?? name,
     detail: describeFilters(input),
     result: output === undefined ? '' : describeResult(name, output),
   };

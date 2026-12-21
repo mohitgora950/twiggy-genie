@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { Component, memo, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import { isToolError, toolCalls, type GenieMessage, type Order, type Preview } from '@/lib/types';
 import { OrderCard, PreviewCard } from './order-cards';
-import { ToolCard, type CallState } from './tool-card';
+import type { CallState } from '@/lib/tool-labels';
+import { ToolCard } from './tool-card';
 
 /** No links or images: a reply must not be able to load or open anything from outside. */
 const ALLOWED = ['p', 'strong', 'em', 'ul', 'ol', 'li', 'br'];
@@ -39,6 +40,16 @@ function Part({ part, active }: { part: GenieMessage['parts'][number]; active: b
   );
 }
 
+/** One card that cannot be shown must not take the whole chat down with it. */
+class CardBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return <p className="text-sm text-quiet">This step cannot be shown.</p>;
+  }
+}
+
 interface MessageProps {
   message: GenieMessage;
   /** True while Genie is still writing this message. */
@@ -56,7 +67,9 @@ export const Message = memo(function Message({ message, active }: MessageProps) 
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => (
-        <Part key={i} part={part} active={active} />
+        <CardBoundary key={i}>
+          <Part part={part} active={active} />
+        </CardBoundary>
       ))}
     </div>
   );

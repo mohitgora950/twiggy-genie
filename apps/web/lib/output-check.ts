@@ -1,4 +1,4 @@
-import type { Order, Preview } from './types';
+import type { Order, Preview, SearchResult } from './types';
 
 const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
@@ -18,10 +18,28 @@ export function describeOrder(order: Order): string {
 
 /** Above ₹2,000 the user is asked twice, and the second question must name the amount. */
 export function missingSecondQuestion(reply: string, total: number): string[] {
-  const complete = reply.includes('?') && reply.replaceAll(',', '').includes(String(total));
+  const asks = /\?|\bconfirm/i.test(reply);
+  const complete = asks && reply.replaceAll(',', '').includes(String(total));
   return complete
     ? []
     : [`${rupees(total)} is a high amount. Are you sure you want to place this order?`];
+}
+
+/** "We have nothing like that" is a dead end, so real dishes that are safe must come with it. */
+export function missingAlternatives(reply: string, search: SearchResult): string[] {
+  const dishes = search.alternatives?.dishes.slice(0, 3) ?? [];
+  if (search.total_matches > 0 || dishes.length === 0) return [];
+  const text = reply.toLowerCase();
+  // "Masala Dosa" is a good enough name for "Masala Dosa (Large)".
+  const named = (search.alternatives?.dishes ?? []).some(({ name }) =>
+    text.includes(name.replace(/\s*\(.*\)$/, '').toLowerCase()),
+  );
+  if (named) return [];
+  const offers = dishes.map(
+    ({ name, restaurant_name, price }) => `${name} from ${restaurant_name} for ${rupees(price)}`,
+  );
+  const start = reply.trim() ? '' : 'I found nothing that fits exactly. ';
+  return [`${start}These are safe for you: ${offers.join(', ')}. Would you like one of them?`];
 }
 
 /**

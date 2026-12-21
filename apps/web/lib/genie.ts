@@ -17,6 +17,7 @@ import { findPendingOrder, isYes, type PendingOrder } from './order-gate';
 import {
   describeOrder,
   describePreview,
+  missingAlternatives,
   missingFromReply,
   missingSecondQuestion,
 } from './output-check';
@@ -31,6 +32,7 @@ import {
   type Preview,
   type Profile,
   type ReplyMetadata,
+  type SearchResult,
 } from './types';
 
 const MAX_STEPS = 8;
@@ -215,6 +217,8 @@ function finishReply(
       ? missingFromReply(reply, preview, profile.default_budget)
       : [describePreview(preview, profile.default_budget)];
   }
+  const search = resultOf<SearchResult>(steps, 'search_restaurants');
+  if (search && !resultOf(steps, 'add_to_cart')) return missingAlternatives(reply, search);
   return [];
 }
 

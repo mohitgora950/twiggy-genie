@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeOrder,
   describePreview,
+  missingAlternatives,
   missingFromReply,
   missingSecondQuestion,
 } from '../lib/output-check';
@@ -77,7 +78,23 @@ it('can report an order without the model', () => {
 
 it('names the high amount in the second question', () => {
   expect(missingSecondQuestion('₹2,400 is a lot. Are you sure?', 2400)).toEqual([]);
+  expect(missingSecondQuestion('Please confirm the total of ₹2400.', 2400)).toEqual([]);
   for (const reply of ['', 'Are you sure?', 'That is ₹2,400.']) {
     expect(missingSecondQuestion(reply, 2400)).toEqual([expect.stringContaining('₹2,400')]);
   }
+});
+
+it('names safe dishes when the reply only says no', () => {
+  const dishes = [
+    { name: 'Pani Puri (Special)', restaurant_name: 'Urban Junction', price: 92 },
+    { name: 'Fruit Custard', restaurant_name: 'Desi Cafe', price: 1100 },
+  ];
+  const search = { total_matches: 0, note: 'Nothing matches.', alternatives: { dishes } };
+  const [line] = missingAlternatives('Chinese nahi hai. Kya aap Street Food lenge?', search);
+  expect(line).toContain('Pani Puri (Special) from Urban Junction for ₹92');
+  expect(line).toContain('₹1,100');
+  expect(missingAlternatives('', search)[0]).toMatch(/^I found nothing that fits exactly/);
+  expect(missingAlternatives('How about pani puri?', search)).toEqual([]);
+  expect(missingAlternatives('Which one?', { ...search, total_matches: 3 })).toEqual([]);
+  expect(missingAlternatives('Sorry.', { ...search, alternatives: null })).toEqual([]);
 });

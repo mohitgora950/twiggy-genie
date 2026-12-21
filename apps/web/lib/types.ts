@@ -63,6 +63,13 @@ export interface Order extends Price {
   eta_minutes: number;
 }
 
+export interface SearchResult {
+  total_matches: number;
+  note: string | null;
+  /** Safe dishes to offer when nothing matched. */
+  alternatives: { dishes: { name: string; price: number; restaurant_name: string }[] } | null;
+}
+
 export interface ToolError {
   error: { code: string; message: string };
 }
