@@ -168,6 +168,8 @@ pnpm eval           # ten intents, about 5 minutes on the free tier
 pnpm eval --chats   # three scripted conversations
 ```
 
+A run is saved after every request. If the free daily quota ends in the middle, the same command finishes the run later, as long as the model and the code are the same. `pnpm eval --fresh` starts over.
+
 A scripted user talks to Genie and says yes only to a real preview. Checks written in plain code then read the order and the conversation: diet, allergens, final price, a yes before the order, a second yes above ₹2,000.
 
 ## Tests
@@ -178,7 +180,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 594 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 619 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 
@@ -227,6 +229,7 @@ The web app also has a guest button that needs no login, and a sign-up page. For
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Chat and evals                  | Required for them                             |
 | `PORT`                         | API                             | 4000                                          |
 | `SIM_SPEED`                    | Speed of the delivery           | 10, which turns 30 minutes into 3             |
+| `CHAT_DAILY_LIMIT`             | API                             | 40 chat messages per user and day             |
 | `API_URL`                      | Where the web app finds the API | `http://localhost:4000`                       |
 | `LLM_MODEL`                    | Chat and evals                  | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
 
@@ -234,13 +237,14 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 
 ## AI usage log
 
-| Date       | Tool                                             | Used for                                                                                | Checked or changed by me     |
-| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------- |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                    | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates  | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates | To be filled in by the owner |
-| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                | To be filled in by the owner |
+| Date       | Tool                                             | Used for                                                                                           | Checked or changed by me     |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                           | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                               | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates             | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates            | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                           | To be filled in by the owner |
+| 2026-12-21 | Claude Code (Claude Opus 5.5) in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates | To be filled in by the owner |
 
 ## Known limitations
 
@@ -250,5 +254,6 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 - In another assistant, such as Claude Desktop, the MCP server cannot see whether a person really said yes. It can only make sure that this exact cart was previewed first.
 - Allergens outside the seven tracked ones can only be matched by dish name.
 - Search matches English and Latin-script dish names, not Hindi script.
-- Login, guest, chat and test token requests are not rate limited until Phase 7.
+- Each user can send 40 chat messages a day, so one person cannot use up the free quota. Everyone who uses the demo login shares its 40.
+- Login, guest and test token requests are not rate limited until Phase 7. Until then, starting again as a new guest also gives 40 new messages.
 - Next.js 14 is an old major version. See [docs/DECISIONS.md](docs/DECISIONS.md).

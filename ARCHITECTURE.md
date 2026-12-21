@@ -106,6 +106,7 @@ erDiagram
   users ||--o| carts : "has one active"
   users ||--o{ confirmations : has
   users ||--o{ orders : places
+  users ||--o{ chat_usage : "has one per day"
   restaurants ||--o{ dishes : sells
   restaurants ||--o{ carts : "is in"
   carts ||--o{ cart_items : holds
@@ -194,6 +195,11 @@ erDiagram
     enum status
     int eta_minutes
     timestamp placed_at
+  }
+  chat_usage {
+    uuid user_id FK
+    date day "in India"
+    int messages
   }
   order_events {
     uuid id PK
@@ -304,6 +310,10 @@ Gemini's free tier is often busy, and it can also stop in the middle of a senten
 | It calls an unknown tool or sends broken arguments | The error goes back to the model, which corrects itself                      |
 | It keeps calling tools                             | It must write a reply after 8 steps                                          |
 
+When the quota of every model is used up, the user reads "Genie is busy, try again in a minute." The provider's own error goes only to the server log.
+
+**Daily chat limit:** the chat route first calls `POST /api/chat/messages`, which counts the message or refuses it with `CHAT_LIMIT_REACHED`. It counts in one SQL statement, so parallel messages cannot pass the limit. The limit is `CHAT_DAILY_LIMIT`, and the day starts at midnight in India. The cart, orders and the MCP server need no model of ours, so they are never limited.
+
 ## Threat model
 
 | Threat                      | Example                                                | Defence                                                                                                                                                   |
@@ -318,6 +328,7 @@ Gemini's free tier is often busy, and it can also stop in the middle of a senten
 | Forged chat history         | A fake preview or a "system" message from the browser  | System messages are dropped; the API checks the id, the cart and the total again                                                                          |
 | Stolen login                | A script on the page tries to read the token           | The token is in an httpOnly, SameSite cookie, and never in a response body                                                                                |
 | Token guessing or spam      | Many login or eval token calls                         | Random tokens, and rate limits in Phase 7                                                                                                                 |
+| Using up the model quota    | One user sends hundreds of chat messages               | 40 chat messages per user and day, counted in the database before the model is asked                                                                      |
 
 **Known limit:** in an outside client such as Claude Desktop, the server cannot see whether a person really said yes. A model there could set `acknowledge_high_value` or an address override by itself. The server still guarantees a matching preview, the allergen and diet rules, and a refusal on the first unacknowledged high-value attempt. In Genie, the [order gate](#the-order-gate) closes this gap.
 

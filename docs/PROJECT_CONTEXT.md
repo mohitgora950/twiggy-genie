@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, end of Phase 4.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after Phase 4.
 
 ## 1. What this is
 
@@ -53,6 +53,7 @@ M1 to M4 and G1 are done, M5 and M6 are partly done. G2, G3 and the bonus items 
 | `apps/api/src/services/orders.ts`                          | Preview, place, track and cancel                                                                    |
 | `apps/api/src/services/simulator.ts`                       | Moves orders through their stages                                                                   |
 | `apps/api/src/services/accounts.ts`, `passwords.ts`        | Accounts and passwords                                                                              |
+| `apps/api/src/services/chat.ts`                            | The daily chat limit for each user                                                                  |
 | `apps/api/src/http/`                                       | Bearer token check and error responses                                                              |
 | `apps/api/src/routes/`                                     | REST endpoints, and `mcp.ts` for `/mcp`                                                             |
 | `apps/api/src/mcp/tools.ts`                                | The 8 tools and the descriptions a model reads                                                      |
@@ -73,6 +74,7 @@ M1 to M4 and G1 are done, M5 and M6 are partly done. G2, G3 and the bonus items 
 | `evals/src/run.ts`                                         | The eval command: options, rate limit, summary                                                      |
 | `evals/src/conversation.ts`, `checks.ts`                   | The scripted user, and the checks for each intent                                                   |
 | `evals/src/chats.ts`                                       | The three acceptance conversations                                                                  |
+| `evals/src/unfinished.ts`                                  | Saves a run after every intent, and continues it later                                              |
 | `data/`                                                    | Organisers' files. Do not edit. Never open `dishes.json` in full; use a script.                     |
 | `docs/DATASET_NOTES.md`                                    | Fields, edge cases, and sample intents with no exact match                                          |
 | `docs/DECISIONS.md`                                        | Choices made, with reasons                                                                          |
@@ -88,27 +90,28 @@ All tables are in use.
 
 ## 5. Endpoints and tools
 
-| Endpoint                                 | Input                                                                                                                                                                  | Output                                                      |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`                                           |
-| `POST /api/auth/signup`                  | `email`, `password`, `name`, `diet`, `city`; optional `allergens`, `default_budget`, `address_text`, `lat`, `lng`                                                      | 201 with `token` and `user`                                 |
-| `POST /api/auth/login`                   | `email`, `password`                                                                                                                                                    | `token` and `user`                                          |
-| `POST /api/auth/logout`                  | Token                                                                                                                                                                  | 204                                                         |
-| `GET /api/me`                            | Token                                                                                                                                                                  | `user`                                                      |
-| `PATCH /api/me`                          | Token and any profile field except email                                                                                                                               | `user`                                                      |
-| `POST /api/eval/token`                   | `diet`, `allergens`, `city`, optional `budget`                                                                                                                         | `{"token":"..."}`                                           |
-| `GET /api/restaurants`                   | Token; optional `query`, `cuisine`, `city`, `veg_only`, `max_price`, `max_eta`, `min_rating`, `spice_min`, `spice_max`, `open_now`, `sort`, `limit`, `extra_allergens` | `match`, `note`, `restaurants`, `alternatives`, `warnings`  |
-| `GET /api/restaurants/:id/menu`          | Token; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                             | `restaurant`, `dishes`, `warnings`                          |
-| `GET /api/cart`, `GET /api/carts/:id`    | Token                                                                                                                                                                  | `cart`                                                      |
-| `POST /api/cart/items`                   | Token, `dish_id`; optional `quantity`, `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                      | `cart`                                                      |
-| `PATCH /api/cart/items/:dishId`          | Token, `quantity` from 0 to 20; 0 removes the dish                                                                                                                     | `cart`                                                      |
-| `DELETE /api/cart`                       | Token                                                                                                                                                                  | Empty `cart`                                                |
-| `POST /api/cart/allergens`               | Token, `text`: a chat message, up to 4000 characters                                                                                                                   | `cart`, now avoiding every allergen the text mentions       |
-| `DELETE /api/cart/allergens`             | Token                                                                                                                                                                  | `cart`, without the allergens from chat. The profile stays. |
-| `POST /api/orders/preview`               | Token; optional `address_override`                                                                                                                                     | `preview` with `confirmation_id`                            |
-| `POST /api/orders`                       | Token, `confirmation_id`; optional `acknowledge_high_value`                                                                                                            | 201 with `order`                                            |
-| `GET /api/orders`, `GET /api/orders/:id` | Token                                                                                                                                                                  | Last 20 `orders`, or one `order` with `history`             |
-| `POST /api/orders/:id/cancel`            | Token                                                                                                                                                                  | `order`                                                     |
+| Endpoint                                 | Input                                                                                                                                                                  | Output                                                                            |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /health`                            | None                                                                                                                                                                   | `{"status":"ok"}`                                                                 |
+| `POST /api/auth/signup`                  | `email`, `password`, `name`, `diet`, `city`; optional `allergens`, `default_budget`, `address_text`, `lat`, `lng`                                                      | 201 with `token` and `user`                                                       |
+| `POST /api/auth/login`                   | `email`, `password`                                                                                                                                                    | `token` and `user`                                                                |
+| `POST /api/auth/logout`                  | Token                                                                                                                                                                  | 204                                                                               |
+| `GET /api/me`                            | Token                                                                                                                                                                  | `user`                                                                            |
+| `PATCH /api/me`                          | Token and any profile field except email                                                                                                                               | `user`                                                                            |
+| `POST /api/eval/token`                   | `diet`, `allergens`, `city`, optional `budget`                                                                                                                         | `{"token":"..."}`                                                                 |
+| `GET /api/restaurants`                   | Token; optional `query`, `cuisine`, `city`, `veg_only`, `max_price`, `max_eta`, `min_rating`, `spice_min`, `spice_max`, `open_now`, `sort`, `limit`, `extra_allergens` | `match`, `note`, `restaurants`, `alternatives`, `warnings`                        |
+| `GET /api/restaurants/:id/menu`          | Token; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                             | `restaurant`, `dishes`, `warnings`                                                |
+| `GET /api/cart`, `GET /api/carts/:id`    | Token                                                                                                                                                                  | `cart`                                                                            |
+| `POST /api/cart/items`                   | Token, `dish_id`; optional `quantity`, `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                      | `cart`                                                                            |
+| `PATCH /api/cart/items/:dishId`          | Token, `quantity` from 0 to 20; 0 removes the dish                                                                                                                     | `cart`                                                                            |
+| `DELETE /api/cart`                       | Token                                                                                                                                                                  | Empty `cart`                                                                      |
+| `POST /api/cart/allergens`               | Token, `text`: a chat message, up to 4000 characters                                                                                                                   | `cart`, now avoiding every allergen the text mentions                             |
+| `DELETE /api/cart/allergens`             | Token                                                                                                                                                                  | `cart`, without the allergens from chat. The profile stays.                       |
+| `POST /api/orders/preview`               | Token; optional `address_override`                                                                                                                                     | `preview` with `confirmation_id`                                                  |
+| `POST /api/orders`                       | Token, `confirmation_id`; optional `acknowledge_high_value`                                                                                                            | 201 with `order`                                                                  |
+| `GET /api/orders`, `GET /api/orders/:id` | Token                                                                                                                                                                  | Last 20 `orders`, or one `order` with `history`                                   |
+| `POST /api/orders/:id/cancel`            | Token                                                                                                                                                                  | `order`                                                                           |
+| `POST /api/chat/messages`                | Token                                                                                                                                                                  | 204, or 429 `CHAT_LIMIT_REACHED`. The web app calls it before every chat message. |
 
 "Token" means the header `Authorization: Bearer <token>`. Errors look like `{"error":{"code":"...","message":"..."}}`.
 
@@ -133,7 +136,7 @@ Built in `apps/api/src/services/orders.ts`. The steps are in [ARCHITECTURE.md](.
 
 ## 9. Environment and hosting
 
-Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The apps are not hosted yet.
+Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `CHAT_DAILY_LIMIT`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The apps are not hosted yet.
 
 ## 10. Commands
 
@@ -150,17 +153,18 @@ Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `POR
 | `pnpm eval`         | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
 | `pnpm eval --chats` | The three acceptance conversations on the real model                                                                             |
 
-Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits are 15 requests a minute, which the runner respects, and 500 requests a day for each model. Ten intents use about 55 requests. When the day's quota is gone, the runner stops and saves nothing. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
+Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits are 15 requests a minute, which the runner respects, and 500 requests a day for each model. Ten intents use about 55 requests. Every finished intent is saved in `evals/results/unfinished-*.json`. When the day's quota is gone, the runner stops, and the same command finishes the run later. It refuses to do so if the API, Genie, the checks or the data changed since, because one result must not mix two versions. `--fresh` starts over. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
 
 ## 11. To do next
 
-- **First, before Phase 5:** run `pnpm eval` once more. The last full run (10 of 10, no violations) was just before the change that lets Genie correct the cart after a preview. The free quota comes back at about 13:30 IST.
+- **First, before Phase 5:** on 22 Dec after 13:30 IST, run `pnpm eval` on the latest commit and show the result. The last full run (10 of 10, no violations) was just before the change that lets Genie correct the cart after a preview. Start Phase 5 only after that.
+- **Before the next `pnpm dev`:** run `pnpm seed` once. It creates the new `chat_usage` table, and the chat does not work without it.
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
 - **Phase 5:** the guardrail suite in `tests/guardrails/`, and a check in `output-check.ts` that corrects a false "order placed" claim.
-- **Phase 6:** all 40 intents, three times, with cost. That is about 650 requests, more than one free day allows, so spread the runs over two days or use a paid key. Commit the final results, put them in the README and write `evals/FAILURES.md`.
+- **Phase 6:** all 40 intents, three times, with cost. That is about 650 requests, more than one free day allows. Decided: no billing. The runs are split over 22 and 23 Dec, on the same model and without code changes in between. That leaves about 350 requests in those two days, or six runs of ten intents, for everything else. Commit the final results, put them in the README and write `evals/FAILURES.md`.
 - **Phase 7, database:** move local test data to a separate Neon branch, so production has only the seed data and the demo user. The production branch now holds test users and orders from local checks. Point the local `.env` at the new branch and delete the test rows in production.
-- **Phase 7, limits:** add rate limits to login, signup, test tokens, guest logins and chat. Every guest click creates a user.
-- **Phase 7, quota:** the hosted demo shares the same 500 free requests a day. Use a paid key, or a separate project for evals, before the judges come.
+- **Phase 7, limits:** add rate limits to login, signup, test tokens and guest logins. Every guest click creates a user, who also gets a new daily chat limit.
+- **Phase 7, quota:** the hosted demo shares the same 500 free requests a day. There will be no paid key, so use a separate project for evals, or run none while the judges are testing.
 - **Phase 7, hosting:** the chat route may run for 60 seconds, so check the limit of the host.
 - **Phase 8:** G3 live tracking, Hinglish evals, G2 "your usual". All due 22 Dec.
 - **Small ideas for 23-27 Dec:** plus and minus buttons in the cart panel, a list of past orders, more ways to say yes. `docs/EASY_TASKS.md` will hold the full plan, written at the end of 22 Dec.
@@ -237,5 +241,9 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | Model copies the real confirmation id without a yes | No order | `genie` |
 | A step that cannot be shown, for example from an older saved chat | One grey line; the rest of the chat still works | checked by hand in a browser |
 | No connection, a very long word, or HTML and links in a reply | A clear message; the page keeps its width; nothing runs or opens | checked by hand in a browser |
+| Model quota used up, for the day or the minute, also in the middle of a turn | "Genie is busy, try again in a minute." No detail of the real error, and the cart is kept | `routes`, `genie` |
+| More chat messages than the daily limit, also sent at the same moment or after a new login | 429 `CHAT_LIMIT_REACHED` before the model is asked. The cart, orders and MCP still work. | `chat-limit`, `routes` |
+| Messages that are refused anyway, such as empty ones | They do not count | `routes` |
+| Eval run stopped by the quota, by hand or by a crash | The same command continues it. Changed code or a damaged file is refused. | `evals/test/unfinished` |
 
 Still to cover: too many requests (Phase 7). Headers above 16 KB are refused by Node itself, without a JSON body.
