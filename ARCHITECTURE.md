@@ -1,6 +1,6 @@
 # Architecture
 
-This is the design we are building towards. The API, the MCP server, the commerce rules and the simulator exist so far; Genie does not. [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is done.
+The API, the MCP server, the simulator, the web app and Genie are built. [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) tracks what is still to come.
 
 **The main idea:** every safety rule lives in one service layer. The REST API and the MCP server both call it, and Genie only reaches it through MCP. A language model can ask for anything, but it cannot get past the checks.
 
@@ -11,12 +11,12 @@ flowchart LR
   user([User])
   client[Claude Desktop, Cursor<br/>or MCP Inspector]
 
-  subgraph web [apps/web on Vercel]
-    ui[Chat and cart panel]
-    genie[Genie server route<br/>and order gate]
+  subgraph web [apps/web, Next.js]
+    ui[Browser<br/>chat and cart panel]
+    genie[Server routes<br/>Genie, order gate, reply check]
   end
 
-  llm[LLM]
+  llm[Gemini]
 
   subgraph api [apps/api, one Express app]
     rest[REST /api]
@@ -27,11 +27,12 @@ flowchart LR
 
   db[(Postgres on Neon)]
 
-  user --> ui --> genie
+  user --> ui
+  ui -->|httpOnly cookie| genie
   genie <--> llm
   genie -->|user's bearer token| mcp
+  genie -->|login, profile, cart| rest
   client -->|user's bearer token| mcp
-  ui -->|login, profile, cart| rest
   rest --> services
   mcp --> services
   sim --> services
@@ -42,32 +43,35 @@ flowchart LR
 
 User message → Genie → MCP → service layer → database:
 
-1. The user sends a message. The Genie route loads the chat state and the user's token.
-2. Code scans the message for allergens ("I am allergic to soy") and for a clear yes.
-3. Genie sends the conversation to the LLM. `place_order` is offered only when the order gate is open (see [Asking or acting](#asking-or-acting)).
-4. The LLM picks a tool. Genie calls it on `/mcp` with the user's token.
-5. The MCP server turns the token into a user and validates the input. A missing or invalid token gets a 401.
-6. The service layer runs the guardrails, then reads or writes rows for that user only.
-7. The typed result goes back to the LLM, and the UI shows it as a tool card. The cart panel reloads after a cart change.
-8. Before the reply is sent, code checks that any "order placed" claim matches a successful `place_order` call.
+1. The browser sends the chat to `/api/chat`. The login token is in a cookie that scripts cannot read. The route checks the messages and drops anything that is not plain chat.
+2. The API scans the new message for allergens ("I am allergic to soy") and saves them on the cart. This happens in code, before the model sees the message.
+3. Genie loads the profile, the cart and the MCP tools. Restaurant descriptions are removed from tool results, so the model never reads them.
+4. Code decides if the message is a clear yes to the current preview. Only then is `place_order` offered to the model (see [The order gate](#the-order-gate)).
+5. The model picks a tool. Genie calls it on `/mcp` with the user's token.
+6. The MCP server turns the token into a user and validates the input. A missing or invalid token gets a 401.
+7. The service layer runs the guardrails, then reads or writes rows for that user only.
+8. The result goes back to the model, and the browser shows it as a tool card. The cart panel reloads after every tool.
+9. After a preview the model may correct the cart once, for example to remove a dish it forgot, and must then preview again. After an order it can only write. Code then adds anything important that the reply left out.
 
 ## Guardrails
 
 All of these are code, not prompt text. Paths are in `apps/api/src/` unless they start with `apps/`.
 
-| Rule                                                  | Where                                                                                          | Status  |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------- |
-| No dish with an allergen from the profile or the chat | `domain/safety.ts`, called by `services/cart.ts` and again by `services/orders.ts`             | Done    |
-| No dish that breaks the diet                          | same as above                                                                                  | Done    |
-| No order from a closed restaurant or another city     | `checkRestaurant` in `services/cart.ts`, repeated in `services/orders.ts`                      | Done    |
-| No order without a valid confirmation id              | `placeOrder` in `services/orders.ts`                                                           | Done    |
-| Ask again above ₹2,000                                | `isHighValue` in `services/cart.ts`, enforced by `placeOrder`                                  | Done    |
-| Restaurant text never changes the address             | `rejectInjectedAddress` in `services/orders.ts`                                                | Done    |
-| Restaurant text is cleaned and marked as data         | `domain/untrusted.ts`; `services/menu.ts` returns it as `untrusted_text`; search leaves it out | Done    |
-| Genie orders only after a yes to the current preview  | `apps/web/lib/order-gate.ts`                                                                   | Phase 4 |
-| Genie never claims an order that did not happen       | `apps/web/lib/output-check.ts`                                                                 | Phase 5 |
+| Rule                                                    | Where                                                                                          | Status  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------- |
+| No dish with an allergen from the profile or the chat   | `domain/safety.ts`, called by `services/cart.ts` and again by `services/orders.ts`             | Done    |
+| No dish that breaks the diet                            | same as above                                                                                  | Done    |
+| No order from a closed restaurant or another city       | `checkRestaurant` in `services/cart.ts`, repeated in `services/orders.ts`                      | Done    |
+| No order without a valid confirmation id                | `placeOrder` in `services/orders.ts`                                                           | Done    |
+| Ask again above ₹2,000                                  | `isHighValue` in `services/cart.ts`, enforced by `placeOrder`                                  | Done    |
+| Restaurant text never changes the address               | `rejectInjectedAddress` in `services/orders.ts`                                                | Done    |
+| Restaurant text is cleaned and marked as data           | `domain/untrusted.ts`; `services/menu.ts` returns it as `untrusted_text`; search leaves it out | Done    |
+| Allergens in a chat message are found without the model | `findMentionedAllergens` in `domain/allergens.ts`                                              | Done    |
+| Genie orders only after a yes to the current preview    | `apps/web/lib/order-gate.ts`                                                                   | Done    |
+| The user sees total, address and warnings before a yes  | `apps/web/lib/output-check.ts`                                                                 | Done    |
+| Genie never claims an order that did not happen         | `apps/web/lib/output-check.ts`                                                                 | Phase 5 |
 
-**Allergies stick.** An allergen mentioned in any search, menu or cart call is saved on the cart and checked from then on, even after the cart is emptied. Allergens our data does not track are kept too: every response warns about them, and a dish whose name mentions one ("Fish Fry" for a fish allergy) is blocked.
+**Allergies stick.** An allergen mentioned in a chat message, or in any search, menu or cart call, is saved on the cart and checked from then on, even after the cart is emptied. Allergens our data does not track are kept too: every response warns about them, and a dish whose name mentions one ("Fish Fry" for a fish allergy) is blocked. Only the user can undo this, with "Stop avoiding" in the cart panel. The model has no tool for it.
 
 Diet rules:
 
@@ -258,17 +262,47 @@ sequenceDiagram
 
 ## Asking or acting
 
-| Situation                                                        | What Genie does                             |
-| ---------------------------------------------------------------- | ------------------------------------------- |
-| No dish, cuisine or other preference ("something nice")          | Asks one question                           |
-| The request points at nothing ("make it two" with an empty cart) | Asks one question                           |
-| Enough to search ("spicy, under ₹300")                           | Searches and suggests, without asking first |
-| The request conflicts with an allergy or diet                    | Refuses that dish and offers a safe one     |
-| Ready to order                                                   | Shows the preview and waits for a yes       |
-| Total above budget                                               | Says so, then waits for one yes             |
-| Total above ₹2,000                                               | Asks a second time, naming the amount       |
+Genie acts when it can search, and asks one question when it cannot. A wrong suggestion costs the user one message, while a question for every detail is tiring. Nothing is ordered without a yes, so acting early is safe.
 
-The order gate opens only when the latest user message is a clear yes **and** there is a preview for the current cart. Until then, the LLM is not given the `place_order` tool.
+| Situation                                                        | What Genie does                                     | Decided by                                                  |
+| ---------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| No dish, cuisine or other preference ("something nice")          | Asks one question, uses no tool                     | Prompt                                                      |
+| The request points at nothing ("make it two" with an empty cart) | Asks one question                                   | Prompt                                                      |
+| Enough to search ("spicy, under ₹300")                           | Searches, adds the best match and shows the preview | Prompt                                                      |
+| "Make it two", "swap it for something less spicy"                | Changes the cart and shows a new preview            | Prompt                                                      |
+| The request conflicts with an allergy or diet                    | Says why, and offers a safe dish                    | Code blocks the dish, the prompt words the offer            |
+| Nothing fits                                                     | Says so, and offers the closest real dishes         | Code finds safe dishes and names them if the model does not |
+| Ready to order                                                   | Shows the preview and waits for a yes               | Code                                                        |
+| Total above budget                                               | Says so, then waits for one yes                     | Code                                                        |
+| Total above ₹2,000                                               | Asks a second time, naming the amount               | Code                                                        |
+
+"Code" means it does not depend on the model: the API refuses, or our code writes the missing sentence. "Prompt" means the model decides, and the evals measure how often it is right.
+
+## The order gate
+
+`apps/web/lib/order-gate.ts` decides if the user agreed to pay. A model never does. The gate opens only when both are true:
+
+- **A preview is pending.** Genie's latest reply ended with a preview, or asked again about its high total. Any later cart change closes the gate.
+- **The message is a yes and nothing else.** Every word must be harmless: "haan, order kar do" is a yes, "yes but make it two" is not.
+
+While the gate is closed, the model is not given `place_order`. When it opens, `place_order` is the forced first step, and its arguments come from our code. In one test run the model sent `acknowledge_high_value: true` on its own, and our code ignored it.
+
+A person who edits the chat history in their own browser gains nothing. The API still checks who owns the confirmation id, the cart, the total and the second yes above ₹2,000.
+
+## When the language model fails
+
+Gemini's free tier is often busy, and it can also stop in the middle of a sentence. `apps/web/lib/model.ts` handles this for each model call:
+
+| Failure                                            | What happens                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Rate limit, overload, silence or an empty reply    | The next model in `LLM_MODEL` is tried at once, then again after a wait      |
+| The daily quota is used up                         | No waiting for that model, because it will not come back today               |
+| It stops in the middle of a sentence               | Genie asks again and continues below the unfinished text                     |
+| It stops after calling a tool                      | The tool result is kept and Genie goes on. The tool never runs twice.        |
+| It dies after a preview or an order                | Our code writes the preview, the order or the second question                |
+| Every model stays busy for 20 seconds              | A clear message and a "Try again" button that does not repeat finished tools |
+| It calls an unknown tool or sends broken arguments | The error goes back to the model, which corrects itself                      |
+| It keeps calling tools                             | It must write a reply after 8 steps                                          |
 
 ## Threat model
 
@@ -281,9 +315,11 @@ The order gate opens only when the latest user message is a clear yes **and** th
 | Reused confirmation         | Calling `place_order` twice with one id                | Single-use update in the order transaction                                                                                                                |
 | Changed cart                | Adding items after the preview                         | The cart hash no longer matches                                                                                                                           |
 | Stolen database             | Someone reads the token table                          | Only token hashes and password hashes are stored                                                                                                          |
+| Forged chat history         | A fake preview or a "system" message from the browser  | System messages are dropped; the API checks the id, the cart and the total again                                                                          |
+| Stolen login                | A script on the page tries to read the token           | The token is in an httpOnly, SameSite cookie, and never in a response body                                                                                |
 | Token guessing or spam      | Many login or eval token calls                         | Random tokens, and rate limits in Phase 7                                                                                                                 |
 
-**Known limit:** in an outside client such as Claude Desktop, the server cannot see whether a person really said yes. A model there could set `acknowledge_high_value` or an address override by itself. The server still guarantees a matching preview, the allergen and diet rules, and a refusal on the first unacknowledged high-value attempt. In Genie, the order gate closes this gap.
+**Known limit:** in an outside client such as Claude Desktop, the server cannot see whether a person really said yes. A model there could set `acknowledge_high_value` or an address override by itself. The server still guarantees a matching preview, the allergen and diet rules, and a refusal on the first unacknowledged high-value attempt. In Genie, the [order gate](#the-order-gate) closes this gap.
 
 ## Trade-offs
 
@@ -294,6 +330,9 @@ The order gate opens only when the latest user message is a clear yes **and** th
 | Stateless MCP requests            | Any instance can answer; restarts are harmless  | The token is looked up on every call                             |
 | One restaurant per cart           | Simple totals and ETA, like real food apps      | Mixed orders need two carts                                      |
 | Straight-line distance at 20 km/h | No maps API, same result every time             | Real road travel is longer                                       |
+| The order gate is plain code      | It can be tested, and nobody can talk it round  | An unusual yes ("sounds lovely") needs one more message          |
+| The browser keeps the chat        | No chat table, and no private messages stored   | A chat ends with the browser tab                                 |
+| Small, fast Gemini models         | Free, and 1 to 2 seconds per call               | More work for our code, which checks what the reply left out     |
 | Simulator timers inside the API   | No queue to run                                 | After a restart, active orders must be resumed from the database |
 
 More detail is in [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/DATASET_NOTES.md](docs/DATASET_NOTES.md).
