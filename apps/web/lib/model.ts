@@ -5,6 +5,7 @@ import {
   type LanguageModelV3CallOptions,
   type LanguageModelV3StreamPart,
   type LanguageModelV3StreamResult,
+  type LanguageModelV3Usage,
 } from '@ai-sdk/provider';
 
 /** Every model was busy for as long as we were willing to wait. */
@@ -47,12 +48,19 @@ export function retryDelay(error: unknown, attempt: number): number | undefined 
 /** Until one of these arrives the user has seen nothing, so we can still start again. */
 const CONTENT = ['text-delta', 'tool-call'];
 
+interface Answer {
+  modelId: string;
+  result: LanguageModelV3StreamResult;
+  /** The next part, or undefined at the end. Fails on an error, and on a silent model. */
+  next: () => Promise<LanguageModelV3StreamPart | undefined>;
+}
+
 /** Starts a stream and waits for real content, so a failure up to there can be retried. */
-async function startStream(
+async function startAnswer(
   model: LanguageModelV3,
   options: LanguageModelV3CallOptions,
   silenceMs: number,
-): Promise<LanguageModelV3StreamResult> {
+): Promise<Answer> {
   const silence = new AbortController();
   const signals = [silence.signal, ...(options.abortSignal ? [options.abortSignal] : [])];
   async function orSilence<T>(work: PromiseLike<T>): Promise<T> {
@@ -74,31 +82,79 @@ async function startStream(
     model.doStream({ ...options, abortSignal: AbortSignal.any(signals) }),
   );
   const reader = result.stream.getReader();
+  async function read() {
+    const { value } = await orSilence(reader.read());
+    if (value?.type === 'error') throw value.error;
+    return value;
+  }
   const seen: LanguageModelV3StreamPart[] = [];
   for (;;) {
-    const { done, value } = await orSilence(reader.read());
-    if (value?.type === 'error') throw value.error;
-    if (done || value.type === 'finish') {
+    const part = await read();
+    if (!part || part.type === 'finish') {
       throw new BadReplyError(`${model.modelId} sent an empty reply`);
     }
-    seen.push(value);
-    if (CONTENT.includes(value.type)) break;
+    seen.push(part);
+    if (CONTENT.includes(part.type)) break;
   }
+  return { modelId: model.modelId, result, next: async () => seen.shift() ?? read() };
+}
 
-  const stream = new ReadableStream<LanguageModelV3StreamPart>({
-    start: (controller) => seen.forEach((part) => controller.enqueue(part)),
+const UNKNOWN_USAGE: LanguageModelV3Usage = {
+  inputTokens: {
+    total: undefined,
+    noCache: undefined,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: { total: undefined, text: undefined, reasoning: undefined },
+};
+
+/**
+ * Passes an answer on. If it breaks off in the middle, `askAgain` gets a new one. Text that
+ * was already sent stays, marked with "…". A tool that already ran is never asked for twice.
+ */
+async function* withoutBreaks(
+  answer: Answer,
+  askAgain: (failed: Answer, error: unknown) => Promise<Answer>,
+): AsyncGenerator<LanguageModelV3StreamPart, undefined> {
+  let openText: string | undefined;
+  let calledTool = false;
+  for (;;) {
+    try {
+      const part = await answer.next();
+      if (!part) return;
+      if (part.type === 'text-start') openText = part.id;
+      if (part.type === 'text-end') openText = undefined;
+      if (part.type === 'tool-call') calledTool = true;
+      yield part;
+    } catch (error) {
+      if (!calledTool) answer = await askAgain(answer, error);
+      if (openText !== undefined) {
+        yield { type: 'text-delta', id: openText, delta: ' …' };
+        yield { type: 'text-end', id: openText };
+        openText = undefined;
+      }
+      if (calledTool) {
+        const finishReason = { unified: 'tool-calls' as const, raw: undefined };
+        yield { type: 'finish', usage: UNKNOWN_USAGE, finishReason };
+        return;
+      }
+    }
+  }
+}
+
+function toStream<T>(parts: AsyncGenerator<T, undefined>): ReadableStream<T> {
+  return new ReadableStream<T>({
     async pull(controller) {
       try {
-        const { done, value } = await orSilence(reader.read());
+        const { done, value } = await parts.next();
         if (done) controller.close();
         else controller.enqueue(value);
       } catch (error) {
         controller.error(error);
       }
     },
-    cancel: (reason) => reader.cancel(reason),
   });
-  return { ...result, stream };
 }
 
 /** Never includes the request, which holds the user's messages. */
@@ -117,9 +173,26 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
   const {
     maxWaitMs,
     silenceMs,
+    onFailure,
     sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   } = options;
   let waitLeft = maxWaitMs;
+
+  /** Reports a failure and says how long to wait. Throws if waiting cannot help. */
+  function delayAfter(error: unknown, modelId: string, attempt: number, signal?: AbortSignal) {
+    if (signal?.aborted) throw error;
+    onFailure?.(modelId, describe(error));
+    const delay = retryDelay(error, attempt);
+    if (delay === undefined) throw error;
+    return delay;
+  }
+
+  async function pause(ms: number, cause: unknown, signal?: AbortSignal): Promise<void> {
+    if (ms > waitLeft) throw new ModelBusyError(cause);
+    waitLeft -= ms;
+    await sleep(ms);
+    signal?.throwIfAborted();
+  }
 
   async function firstToAnswer<T>(
     ask: (model: LanguageModelV3) => PromiseLike<T>,
@@ -132,18 +205,11 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
         try {
           return await ask(model);
         } catch (error) {
-          if (signal?.aborted) throw error;
-          options.onFailure?.(model.modelId, describe(error));
-          const delay = retryDelay(error, attempt);
-          if (delay === undefined) throw error;
-          wait = Math.min(wait, delay);
+          wait = Math.min(wait, delayAfter(error, model.modelId, attempt, signal));
           lastError = error;
         }
       }
-      if (wait > waitLeft) throw new ModelBusyError(lastError);
-      waitLeft -= wait;
-      await sleep(wait);
-      signal?.throwIfAborted();
+      await pause(wait, lastError, signal);
     }
   }
 
@@ -154,8 +220,17 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
     supportedUrls: {},
     doGenerate: (call) =>
       firstToAnswer((model) => model.doGenerate(call), call.abortSignal ?? undefined),
-    doStream: (call) =>
-      firstToAnswer((model) => startStream(model, call, silenceMs), call.abortSignal ?? undefined),
+    async doStream(call) {
+      const signal = call.abortSignal ?? undefined;
+      const start = () => firstToAnswer((model) => startAnswer(model, call, silenceMs), signal);
+      let breaks = 0;
+      const answer = await start();
+      const parts = withoutBreaks(answer, async ({ modelId }, error) => {
+        await pause(delayAfter(error, modelId, breaks++, signal), error, signal);
+        return start();
+      });
+      return { ...answer.result, stream: toStream(parts) };
+    },
   };
 }
 

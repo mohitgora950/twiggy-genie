@@ -139,6 +139,41 @@ describe('withRetry', () => {
     expect(await retrying([fakeModel('a', [start, hello]).model]).read()).toBe('hello');
   });
 
+  const half: LanguageModelV3StreamPart[] = [
+    { type: 'text-start', id: '1' },
+    { type: 'text-delta', id: '1', delta: 'hel' },
+    { type: 'error', error: apiError(503) },
+  ];
+
+  it('asks again when a reply breaks off, and keeps what was already shown', async () => {
+    const { model, calls } = fakeModel('a', [half, half, hello]);
+    expect(await retrying([model]).read()).toBe('hel …hel …hello');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('gives up on a model that breaks off every time', async () => {
+    await expect(retrying([fakeModel('a', [half]).model], 10_000).read()).rejects.toBeInstanceOf(
+      ModelBusyError,
+    );
+  });
+
+  it('never asks again after a tool call, because the tool already ran', async () => {
+    const call: LanguageModelV3StreamPart = {
+      type: 'tool-call',
+      toolCallId: 't1',
+      toolName: 'add_to_cart',
+      input: '{}',
+    };
+    const { model, calls } = fakeModel('a', [[call, { type: 'error', error: apiError(503) }]]);
+    const retried = withRetry([model], { maxWaitMs: 60_000, silenceMs: 50 });
+    const { stream } = await retried.doStream({ prompt: [] });
+    expect(await convertReadableStreamToArray(stream)).toEqual([
+      call,
+      expect.objectContaining({ type: 'finish' }),
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
   it('stops when the wait would be too long', async () => {
     const { model, calls } = fakeModel('a', [apiError(429)]);
     await expect(retrying([model], 10_000).read()).rejects.toBeInstanceOf(ModelBusyError);
