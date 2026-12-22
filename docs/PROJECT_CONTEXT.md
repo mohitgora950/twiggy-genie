@@ -13,19 +13,19 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                                                                                                                      |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                                    |
-| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                                      |
-| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                                      |
-| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                                  |
-| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                         |
-| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                                 |
-| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. Runs can be capped by requests or intents. The three full runs on the real model are todo.      |
-| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API.             |
-| 8 G3, Hinglish and G2             | Done in code. Live tracking and the usual order were checked in a browser with a stand-in model. The test with the real model is todo: `pnpm eval --bonus`. |
+| Phase                             | Status                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                               |
+| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                                 |
+| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                                 |
+| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                             |
+| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                    |
+| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                            |
+| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. Runs can be capped by requests or intents. The three full runs on the real model are todo. |
+| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API.        |
+| 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.         |
 
-M1 to M5, G1 and G3 are done. M6 needs its full runs. G2 and Hinglish need a test with the real model. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
+M1 to M5, G1 and G3 are done. M6 needs its full runs. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
 
 ## 3. Files
 
@@ -141,7 +141,7 @@ Built in `apps/api/src/services/orders.ts`. The steps are in [ARCHITECTURE.md](.
 
 ## 8. Agent prompt and order gate
 
-- **Prompt:** `apps/web/lib/prompt.ts`, version 4. Raise `PROMPT_VERSION` with every change and run `pnpm eval` before and after.
+- **Prompt:** `apps/web/lib/prompt.ts`, version 5. Raise `PROMPT_VERSION` with every change and run `pnpm eval` before and after.
 - **Ask or act:** the policy is in [ARCHITECTURE.md](../ARCHITECTURE.md#asking-or-acting).
 - **Order gate:** `findPendingOrder` and `isYes` in `apps/web/lib/order-gate.ts`. How it works is in [ARCHITECTURE.md](../ARCHITECTURE.md#the-order-gate).
 - **Fix problems in code first, in the prompt second.** The prompt cannot be tested without the model.
@@ -234,14 +234,16 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | Injected text in the 8 known restaurants                                                 | Replaced; the open status and the address stay correct                                      | `mcp`                                                |
 | Two users calling at the same moment                                                     | Each sees only their own cart                                                               | `mcp`                                                |
 | Database fails during a tool call                                                        | A tool error, not a crash                                                                   | `mcp-edge`                                           |
+| An assistant guesses a restaurant or dish id from its name                               | 404 `NOT_FOUND` that says where real ids come from                                          | `mcp-edge`                                           |
 
-| Language model rate limited, overloaded or silent | Next model at once, then again after a wait; after 20 seconds a clear message | `model`, `genie` |
+| Language model rate limited, overloaded or silent | Next model at once, then again after a wait. After 20 seconds of waiting, or 35 seconds into a chat turn, the preview written by code or a clear message | `model`, `genie` |
 | Language model breaks off in the middle of a sentence or after a tool call | Asks again, or goes on with the tool result. No tool runs twice. | `model`, `genie` |
 | Language model dies after a preview or an order | Code writes the preview, the order or the second question | `genie`, `output-check` |
 | Unknown tool, broken arguments, or a model that never stops calling tools | The model gets the error and corrects itself; it must reply after 8 steps | `genie` |
 | Model calls `place_order` without a yes, or claims the second yes itself | No order | `genie` |
 | "Yes" with extra wishes, a question, another amount, or an old preview | Not a yes, or a new preview first | `order-gate`, `genie` |
 | Yes in Hinglish or Hindi | Understood | `order-gate` |
+| Hinglish with many English dish names in it | Still read as Hinglish | `language` |
 | Allergen mentioned only in chat, also in Hinglish or Hindi | Blocked from then on, whatever the model does | `mentions`, `genie` |
 | Reply without the total, address, budget or closing warning | Code adds it | `output-check` |
 | Injected text in a restaurant description | Never reaches Genie's model | `genie` |
