@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 22 Dec 2026, after the deploy and before the runs on the real model. The full eval runs are still to do.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 22 Dec 2026, after the first full eval run on the real model. Two more full runs follow on 23 Dec.
 
 ## 1. What this is
 
@@ -13,17 +13,17 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                               |
-| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                                 |
-| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                                 |
-| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                             |
-| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                    |
-| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                            |
-| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. Runs can be capped by requests or intents. The three full runs on the real model are todo. |
-| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API.        |
-| 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.         |
+| Phase                             | Status                                                                                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                        |
+| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                          |
+| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                          |
+| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                      |
+| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                             |
+| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                     |
+| 6 Evals (M6)                      | Code done. Full run 1 of 3 on the real model on 22 Dec: 40 of 40, 0 rule violations, code commit `697870e`. Runs 2 and 3 are on 23 Dec.         |
+| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API. |
+| 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.  |
 
 M1 to M5, G1 and G3 are done. M6 needs its full runs. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
 
@@ -176,7 +176,7 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 ## 11. To do next
 
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
-- **22 Dec after 13:30 IST:** run `pnpm eval` and `pnpm eval --bonus` on the latest commit and show the results. Prompt version 4 has never been run on the real model. Fix what fails before the final runs, because the code must not change after that.
+- **22 Dec, done:** ten intents, the bonus and injection conversations and a live chat on the real model; four fixes (entries 4 to 7 in `evals/FAILURES.md`), then full run 1. The code must not change until runs 2 and 3 are saved.
 - **22 and 23 Dec, final evals:** all 40 intents, three times. That is about 650 requests, more than one free day allows. Decided: no billing. The code of the agent and the evals must not change between the runs. About 350 requests in those two days are left for everything else. Then run `pnpm eval --report` and finish `evals/FAILURES.md`.
 - **Database:** the production branch holds test users and orders from local checks. The owner moves local work to a Neon `dev` branch (step 5 of DEPLOY.md). The owner runs `pnpm cleanup` on the main branch once, after the last eval run on 23 Dec; the steps are in [EASY_TASKS.md](EASY_TASKS.md#clean-up-the-test-users). Nothing is deleted before that.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
