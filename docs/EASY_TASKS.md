@@ -1,14 +1,16 @@
 # Easy tasks for 23 to 27 December
 
-First the two final eval runs and the clean-up of the test users on 23 December. Then twelve small, real improvements, the most useful first. Nothing in them is needed for the project to work. Tasks 4, 5 and 7 to 11 were tried out once on 21 December, with tests and a build, and then removed again, so the steps are known to work.
+Everything here is for you alone, without AI help. Every step says what to open and what to type. First the two final eval runs, the README numbers and the clean-up on 23 December, then the accounts and the monitor, then twelve small, real improvements, the most useful first. Nothing in tasks 1 to 12 is needed for the project to work. Tasks 4, 5 and 7 to 11 were tried out once on 21 December, with tests and a build, and then removed again, so the steps are known to work.
 
-| Day    | Tasks                                                                                                                      |
-| ------ | -------------------------------------------------------------------------------------------------------------------------- |
-| 23 Dec | [The final eval runs](#the-final-eval-runs-on-23-december), then [the clean-up](#clean-up-the-test-users), then 1, 2 and 3 |
-| 24 Dec | 4 and 5                                                                                                                    |
-| 25 Dec | 6 and 7                                                                                                                    |
-| 26 Dec | 8, 9, 10 and 11                                                                                                            |
-| 27 Dec | 12, the final check and the submission                                                                                     |
+| Day    | Tasks                                                                                                                                                                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 23 Dec | [The final eval runs](#the-final-eval-runs-on-23-december), [the README numbers](#put-the-numbers-into-the-readme), [the clean-up](#clean-up-the-test-users), [the monitor](#keep-the-site-awake), [two-factor login](#turn-on-two-factor-login), then 1 and 3 |
+| 24 Dec | 2, 4 and 5                                                                                                                                                                                                                                                     |
+| 25 Dec | 6 and 7                                                                                                                                                                                                                                                        |
+| 26 Dec | 8, 9, 10 and 11                                                                                                                                                                                                                                                |
+| 27 Dec | 12, then [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)                                                                                                                                                                                                    |
+
+Task 2 waits until 24 Dec because the two eval runs use about 455 of the 500 free Gemini requests of 23 Dec, and ten orders need about 55 more. If something breaks on any day, see [If something goes wrong](#if-something-goes-wrong).
 
 ## Before you start
 
@@ -40,13 +42,15 @@ If something breaks and you do not know why, `git restore .` takes back every ch
 
 ## The final eval runs on 23 December
 
-Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of the day come back. Together with the run of 22 December they make the three runs in the README.
+Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of the day come back. Together with the run of 22 December they make the three runs in the README. One full run needs about 230 requests: the run of 22 December needed 227.
 
 **Rules**
 
 - **No code change before both runs are saved.** The report only counts runs of the same code. The folders that count are `apps/api/src`, `apps/api/drizzle`, `apps/web/lib`, `evals/src` and `data`. Changes to the README and other documents are fine.
-- **Stay under 470 requests in the day.** Gemini allows 500 a day for `gemini-3.5-flash-lite`. The evals use only this model. The web chat uses it too, and switches to `gemini-3.1-flash-lite` when it is used up, so judges can still chat.
+- **Stay under 470 requests in the day.** Gemini allows 500 a day for `gemini-3.5-flash-lite`. The evals use only this model. The web chat uses it too, and switches to `gemini-3.1-flash-lite` when it is used up, so judges can still chat. The two limits below add up to 470.
+- **Do not chat on the live site yourself until both runs are saved.** Every chat message uses the same free requests.
 - **The evals do not touch Neon.** They start their own database inside the process. Only the Gemini key from `.env` is used.
+- **Never add `--fresh`** unless you want to throw a started run away.
 
 **Steps**
 
@@ -59,7 +63,7 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 
    `git status` must say "nothing to commit, working tree clean".
 
-2. Check that no code changed since the run of 22 December. This must print `697870e`, the commit that run used. (If the commit was never filled in here, skip this step. `pnpm eval --report` in step 5 shows it anyway.)
+2. Check that no code changed since the run of 22 December. This must print `697870e`, the commit that run used:
 
    ```bash
    git log -1 --format=%h -- apps/api/src apps/api/drizzle apps/web/lib evals/src data
@@ -67,20 +71,20 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 
    If it prints another commit, the run of 22 December no longer counts. Do the two runs anyway; the README will then show two runs instead of three.
 
-3. Start the first run. It takes about 25 minutes:
+3. Start run 2. It takes about 25 minutes, because the runner waits to stay under 15 requests a minute:
 
    ```bash
    pnpm eval --all --max-requests 240
    ```
 
-   At the end it prints two lines like these. Write both down:
+   At the end it prints a summary with `success: 40` (or fewer), and two lines like these. Write both down:
 
    ```text
-   Model requests in this sitting: 214.
+   Model requests in this sitting: 227.
    Saved as evals/results/2026-12-23T08-41-07-512Z.json. Commit it with: git add -f evals/results/2026-12-23T08-41-07-512Z.json
    ```
 
-4. Start the second run with the same command:
+4. Start run 3 with a smaller limit:
 
    ```bash
    pnpm eval --all --max-requests 230
@@ -90,14 +94,20 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 
 **If a run stops early**
 
+Every finished intent is saved in `evals/results/unfinished-*.json`, and the same command goes on where it stopped. Do not delete that file.
+
 | What it says at the end                                             | What to do                                                                                                                                                                  |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Stopped before intent 37: the limit of 240 model requests.`        | Every finished intent is saved. Run the same command again with what is left of 470 for the day, for example `pnpm eval --all --max-requests 20`. It goes on at intent 37.  |
-| `Stopped before intent 37: daily quota.`                            | The free requests are used up. Run the same command on 24 Dec after 13:30 IST. Change no code until then.                                                                   |
-| `The run from ... is not finished, and the code has changed since.` | A code file changed. Undo it with `git restore .` or go back to the commit from step 2, then run again. Do not add `--fresh` unless you want to throw the started run away. |
-| `TOO_MANY_REQUESTS` or "high demand"                                | Nothing to do. The run waits and asks again by itself.                                                                                                                      |
+| `Stopped before intent 37: the limit of 240 model requests.`        | The day's 470 are planned out. Run the same command on 24 Dec after 13:30 IST with a small limit, for example `pnpm eval --all --max-requests 60`. It goes on at intent 37. |
+| `Stopped before intent 37: daily quota.`                            | The free requests are used up, for example by chats on the live site. Run the same command on 24 Dec after 13:30 IST.                                                       |
+| `The run from ... is not finished, and the code has changed since.` | A code file changed. Undo it with `git restore .`, check step 2 again, then run again.                                                                                      |
+| `TOO_MANY_REQUESTS`, `status 503` or "high demand"                  | Nothing to do. The run waits and asks again by itself.                                                                                                                      |
+| The window was closed, or the computer went to sleep                | Run the same command again. Only the intent that was running is lost.                                                                                                       |
+| Run 2 is not finished, and you start the run 3 command              | It finishes run 2 first and then stops. Start it once more for run 3.                                                                                                       |
 
-**Put the numbers into the README**
+Until both runs are saved, change no code and do not do tasks 8 and 9.
+
+## Put the numbers into the README
 
 5. Write the table:
 
@@ -108,10 +118,10 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
    It replaces the part of `README.md` between `<!-- eval-report:start -->` and `<!-- eval-report:end -->`, and prints the same table. The first line must say "3 runs". Do not change the table by hand.
 
 6. Change these lines by hand, with the numbers from the table:
-   - `README.md`, the status line at the top: "The full eval runs are done: 3 runs of all 40 requests, see Eval results."
+   - `README.md`, the status line at the top: replace "The first full eval run on the real model is done: 40 of 40 sample requests, 0 rule violations, on 22 Dec; see Eval results. Two more full runs follow on 23 Dec." with "The full eval runs are done: 3 runs of all 40 sample requests, see [Eval results](#eval-results)."
    - `README.md`, feature status: change the M6 row to "Done: 3 runs of all 40 intents, see Eval results".
-   - `evals/FAILURES.md`, under "Full runs": one line for each failure in the table, with the intent number and what went wrong. "Cause: not known yet" is fine.
-   - `docs/PROJECT_CONTEXT.md`, the status table: M6 done, with the date.
+   - `evals/FAILURES.md`, under "Full runs": replace "Runs 2 and 3, 23 Dec: to be filled in." with one line for each run, in the same form as run 1. For each failure, write the intent number and what went wrong. "Cause: not known yet" is fine. Also change the status line at the top of that file.
+   - `docs/PROJECT_CONTEXT.md`: in the status table, set M6 to "Done: 3 full runs on the real model, 22 and 23 Dec". Change "Last updated" at the top to today.
 
 7. Check and commit. Put in the two file names from steps 3 and 4:
 
@@ -131,35 +141,76 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 
 ## Clean up the test users
 
-Every test token and every guest chat on the live site makes a user in the live database. This removes them, with their carts and orders, once the evals are done. Users with a password, like the demo user, always stay.
+Every test token and every guest chat on the live site makes a user in the live database. This removes them, with their carts and orders. Users with a password, like the demo user, always stay. Do it after the eval runs, in the evening of 23 Dec.
 
 1. In the Neon console, open the project, then **Branches**, then **Create branch**. Name it `backup-before-cleanup`, take the main branch as the parent, and keep the current data. This is your undo.
 2. Since step 5 of [DEPLOY.md](../DEPLOY.md), your `.env` points at the `dev` branch. For this one command you need the main branch: in Neon, open **Connect**, choose the main branch, and copy the connection string.
-3. Paste it into Git Bash without it showing on screen or staying in the history. Type the first line, press Enter, paste, press Enter:
+3. Paste it into Git Bash without it showing on screen or staying in the history. Type the first line and press Enter. Then paste with Shift+Insert, or a right click and **Paste**, and press Enter. Nothing appears while you paste; that is right. Then type the second line:
 
    ```bash
    read -rs DATABASE_URL
    export DATABASE_URL
    ```
 
-4. List the test users made before a time you choose. Take a time before the judges start, for example the evening of 23 Dec. Users made later stay:
+   From now on, in this window only, the commands use this database instead of the one in `.env`.
+
+4. List the test users made before a time you choose. Take a time before the judges start, for example 20:00 on 23 Dec. Users made later stay. This only lists them:
 
    ```bash
    pnpm cleanup --before 2026-12-23T20:00+05:30
    ```
 
-   It prints one line per user and ends with "Nothing was deleted." Check that the number looks right. On the morning of 22 Dec it was 10 users with 6 orders, and every test token or guest chat since then adds one.
+   It prints one line per user and ends with "Nothing was deleted." Check that the number looks right. On the morning of 22 Dec it was 10 users with 6 orders. Every test token and guest chat since then adds one user, so a few dozen is normal.
 
-5. Delete them:
+5. Only if the list looks right, delete them:
 
    ```bash
    pnpm cleanup --before 2026-12-23T20:00+05:30 --yes
    ```
 
 6. Run step 4 again. It must say "0 test users".
-7. Close Git Bash, so that the main branch's connection string is gone. Then open the live site, log in as `demo@twiggy.test` with `twiggy-demo`, and check that the chat still works.
+7. Close Git Bash, so that the main branch's connection string is gone. Then open the live site, log in as `demo@twiggy.test` with `twiggy-demo`, and check that the cart page opens.
 
-If something went wrong, the branch from step 1 has every row as it was.
+If something went wrong, the branch from step 1 has every row as it was. In Neon, open **Branches**, then the main branch, and look for **Restore**, with `backup-before-cleanup` as the source. If you are not sure, change nothing and ask Neon's support first. Delete the backup branch only after the judging is over.
+
+## Keep the site awake
+
+The free API on Render sleeps after 15 minutes without visitors, and the next visitor waits about a minute. A monitor that opens `/health` every 5 minutes keeps it awake.
+
+1. Log in at https://uptimerobot.com.
+2. Look for a monitor with the URL `https://twiggy-api-fv2i.onrender.com/health`. It must say **Up**, with an interval of **5 minutes**.
+3. If there is none, choose **New monitor**, type **HTTP(s)**, paste that URL, set the interval to 5 minutes, and save. After a few minutes it must say **Up**.
+4. Add a second monitor the same way for `https://twiggy-genie-lyart.vercel.app`. It does not keep anything awake, but it emails you when the web app is down.
+5. Check that your email address is under **Alert contacts**, so that you hear about a problem.
+
+Keep both monitors on until 31 January.
+
+## Turn on two-factor login
+
+Whoever logs in to Vercel or Render can change the live site and read the Gemini key. A code from your phone stops a stolen password.
+
+1. Install an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.
+2. Log in at https://vercel.com. Open your account settings (click your picture at the top right), then **Authentication**, and turn on **Two-Factor Authentication**. Scan the QR code with the app and type the code it shows.
+3. Save the recovery codes Vercel shows you. Write them on paper or keep them in a password manager, not in the project folder.
+4. Do the same on GitHub: **Settings**, then **Password and authentication**, then **Enable two-factor authentication**.
+5. Do the same on Render and Neon if their account settings offer it.
+
+**Test:** log out of Vercel and log in again. It must ask for a code.
+
+## If something goes wrong
+
+| What you see                                                                            | What to do                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An eval run stops                                                                       | See [If a run stops early](#the-final-eval-runs-on-23-december).                                                                                                                                                          |
+| https://twiggy-api-fv2i.onrender.com/health does not open, or UptimeRobot says **Down** | Wait two minutes and try again; Render restarts after every deploy. Then open https://dashboard.render.com, the service, and **Logs**. If the newest deploy broke it: **Events**, then **Rollback** on the deploy before. |
+| The web app does not open                                                               | Open https://vercel.com, the project, **Deployments**. On the last deploy that worked, choose **Instant Rollback**.                                                                                                       |
+| The web app says "Twiggy is not reachable right now"                                    | The API is down: see the row about `/health`. If `/health` works, check `API_URL` under **Settings → Environment Variables** in Vercel, then **Redeploy**.                                                                |
+| The chat says "Genie has reached today's limit"                                         | The free Gemini requests of the day are used up. They come back at about 13:30 IST. Nothing is broken, and the cart, orders and MCP still work.                                                                           |
+| The chat says "Genie is busy, try again in a minute"                                    | Gemini is overloaded. Wait a few minutes.                                                                                                                                                                                 |
+| Log in fails with 503, or every page is slow                                            | Open the Neon console. The free database sleeps and wakes by itself; wait a minute. If the data is wrong after the clean-up, restore `backup-before-cleanup` as described there.                                          |
+| The checks on GitHub turn red after your push                                           | Open the run and read the red step. To undo your last commit: `git revert HEAD`, then `git push`. Render keeps the old version until the checks are green.                                                                |
+| A key or password went into a commit                                                    | Make it useless first. Gemini: delete the key in Google AI Studio, create a new one, and put it into Vercel and `.env`. Neon: reset the password in **Connect**, and put the new string into Render and `.env`.           |
+| Status pages                                                                            | https://status.render.com, https://www.vercel-status.com and https://neonstatus.com show whether the problem is on their side.                                                                                            |
 
 ---
 
@@ -192,7 +243,7 @@ If something went wrong, the branch from step 1 has every row as it was.
 **Steps**
 
 1. Write ten wishes the way you would really type them, also in Hinglish. For example: "bhai kuch halka khilao, tabiyat theek nahi hai".
-2. Send each one in a new chat on the live site. Ten wishes use about 55 of the 500 free requests of the day, so first finish the evals of that day.
+2. Send each one in a new chat on the live site. Ten wishes use about 55 of the 500 free requests of the day, so do this on 24 Dec, and only when no eval run is left to finish.
 3. If a reply is wrong, add a section at the end of the list, before "Full runs". Use the same form as the others:
 
    ```md
@@ -215,7 +266,7 @@ If something went wrong, the branch from step 1 has every row as it was.
 - **Why:** the MCP server is worth 20 points, and the judges connect to the live one.
 - **Files:** `docs/MCP_CLIENT_SETUP.md`, `docs/images/`
 
-The page already uses the live URL. On 22 Dec the token, `tools/list` and a search with MCP Inspector worked against it, but no order was placed and Claude Desktop was not tried.
+The page already uses the live URL. On 22 Dec the token, `tools/list`, a search with MCP Inspector, and a whole order by plain MCP requests (add, preview, place, track) worked against it. Claude Desktop was not tried, and there is no screenshot of a live order yet.
 
 **Steps**
 
