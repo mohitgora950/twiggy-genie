@@ -1,4 +1,5 @@
 import { rupees } from './client';
+import { STAGES } from './live-order';
 import {
   isToolError,
   type Cart,
@@ -78,8 +79,11 @@ function describeResult(name: string, output: unknown): string {
     }
     case 'preview_order':
       return `${rupees((output as Preview).total)} in total`;
-    default:
-      return `Status: ${(output as Order).status}`;
+    default: {
+      const { status } = output as Order;
+      if (status === 'CANCELLED') return 'Cancelled';
+      return STAGES.find(([stage]) => stage === status)?.[1] ?? '';
+    }
   }
 }
 

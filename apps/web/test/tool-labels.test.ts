@@ -17,7 +17,10 @@ describe('labelFor', () => {
     ['add_to_cart', cart, '2 × Masala Dosa, ₹1,285'],
     ['view_cart', { items: [], total: 0 }, 'The cart is empty'],
     ['preview_order', cart, '₹1,285 in total'],
-    ['track_order', { status: 'PREPARING' }, 'Status: PREPARING'],
+    ['track_order', { status: 'PREPARING' }, 'Being cooked'],
+    ['place_order', { status: 'PLACED' }, 'Order placed'],
+    ['cancel_order', { status: 'CANCELLED' }, 'Cancelled'],
+    ['track_order', { status: 'SOMETHING_NEW' }, ''],
     [
       'place_order',
       { error: { code: 'CART_CHANGED', message: 'The cart changed.' } },
