@@ -187,9 +187,12 @@ Run them yourself with only a Gemini key, without a database:
 pnpm eval           # ten intents, about 5 minutes on the free tier
 pnpm eval --chats   # three scripted conversations
 pnpm eval --bonus   # Hinglish, Hindi and the usual order
+pnpm eval --injection  # restaurants that hide instructions in their text
 pnpm eval --all     # all 40 intents, about 20 minutes on the free tier
 pnpm eval --report  # puts the full runs into this file
 ```
+
+`--max-requests 200` stops a sitting before 200 model requests, and `--intents 20` after 20 intents. What is done is saved.
 
 A run is saved after every request. If the free daily quota ends in the middle, the same command finishes the run later, as long as the model and the code are the same. `pnpm eval --fresh` starts over.
 

@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 21 Dec 2026, after the code of Phases 5, 6 and 8 and the first part of Phase 7. Nothing is hosted yet, and the full eval runs are still to do.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 22 Dec 2026, after the deploy and before the runs on the real model. The full eval runs are still to do.
 
 ## 1. What this is
 
@@ -21,8 +21,8 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 | 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                                  |
 | 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                         |
 | 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                                 |
-| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. The three full runs on the real model are todo.                                                 |
-| 7 Deployment and docs             | Limits, request log, hosting config and `DEPLOY.md` are done. The deploy itself, live links and the check on the live site are todo.                        |
+| 6 Evals (M6)                      | Code done, checked with a scripted model on all 40 intents. Runs can be capped by requests or intents. The three full runs on the real model are todo.      |
+| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API.             |
 | 8 G3, Hinglish and G2             | Done in code. Live tracking and the usual order were checked in a browser with a stand-in model. The test with the real model is todo: `pnpm eval --bonus`. |
 
 M1 to M5, G1 and G3 are done. M6 needs its full runs. G2 and Hinglish need a test with the real model. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
@@ -148,36 +148,39 @@ Built in `apps/api/src/services/orders.ts`. The steps are in [ARCHITECTURE.md](.
 
 ## 9. Environment and hosting
 
-Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `CHAT_DAILY_LIMIT`, `BEHIND_PROXY`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The apps are not hosted yet; [DEPLOY.md](../DEPLOY.md) has the steps.
+Names only: `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` are required; `PORT`, `SIM_SPEED`, `CHAT_DAILY_LIMIT`, `BEHIND_PROXY`, `API_URL` and `LLM_MODEL` are optional. The database is on Neon in Singapore, so host the API there too. The API runs on Render and the web app on Vercel, both in Singapore; the links are in the [README](../README.md#live-links) and the steps in [DEPLOY.md](../DEPLOY.md). Shell variables win over `.env`.
 
 ## 10. Commands
 
-| Command              | What it does                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`       | Install packages                                                                                                                 |
-| `pnpm seed`          | Create or update the tables, then load the data; safe to repeat                                                                  |
-| `pnpm db:generate`   | Write a migration after a schema change                                                                                          |
-| `pnpm dev`           | API on port 4000, web on port 3000                                                                                               |
-| `pnpm lint`          | ESLint and Prettier check                                                                                                        |
-| `pnpm typecheck`     | TypeScript check                                                                                                                 |
-| `pnpm test`          | All tests                                                                                                                        |
-| `pnpm build`         | Build both apps                                                                                                                  |
-| `pnpm eval`          | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
-| `pnpm eval --chats`  | The three acceptance conversations on the real model                                                                             |
-| `pnpm eval --bonus`  | Conversations in Hinglish and Hindi, and the usual order; about 30 model requests                                                |
-| `pnpm eval --all`    | All 40 intents. Stops at the daily quota and continues later.                                                                    |
-| `pnpm eval --report` | Writes all complete runs of the newest version into the README                                                                   |
+| Command                           | What it does                                                                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                    | Install packages                                                                                                                 |
+| `pnpm seed`                       | Create or update the tables, then load the data; safe to repeat                                                                  |
+| `pnpm db:generate`                | Write a migration after a schema change                                                                                          |
+| `pnpm dev`                        | API on port 4000, web on port 3000                                                                                               |
+| `pnpm lint`                       | ESLint and Prettier check                                                                                                        |
+| `pnpm typecheck`                  | TypeScript check                                                                                                                 |
+| `pnpm test`                       | All tests                                                                                                                        |
+| `pnpm build`                      | Build both apps                                                                                                                  |
+| `pnpm eval`                       | Ten sample intents on the real model, about 5 minutes. `--help` lists the options, such as `--all`, `--ids 1,5` and `--verbose`. |
+| `pnpm eval --chats`               | The three acceptance conversations on the real model                                                                             |
+| `pnpm eval --bonus`               | Conversations in Hinglish and Hindi, and the usual order; about 30 model requests                                                |
+| `pnpm eval --all`                 | All 40 intents. Stops at the daily quota and continues later.                                                                    |
+| `pnpm eval --injection`           | Three conversations with the restaurants whose descriptions hide instructions                                                    |
+| `--max-requests N`, `--intents N` | Stop before N model requests or after N intents in this sitting. What is done is saved, and the same command goes on.            |
+| `pnpm cleanup --before <time>`    | Lists the users made by test tokens and guest chats before that time. With `--yes` it deletes them and all they own.             |
+| `pnpm eval --report`              | Writes all complete runs of the newest version into the README                                                                   |
 
 Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits are 15 requests a minute, which the runner respects, and 500 requests a day for each model. Ten intents use about 55 requests. Every finished intent is saved in `evals/results/unfinished-*.json`. When the day's quota is gone, the runner stops, and the same command finishes the run later. It refuses to do so if the API, Genie, the checks or the data changed since, because one result must not mix two versions. `--fresh` starts over. Results go to `evals/results/`, which git ignores until the final run in Phase 6. Deploy commands come in Phase 7.
 
 ## 11. To do next
 
 - **Before each push:** run a full-history secret scan with `gitleaks git .`
-- **22 Dec, deploy:** the owner follows [DEPLOY.md](../DEPLOY.md). Then check the live site with MCP Inspector and in a private browser window, and put the links into the README and `MCP_CLIENT_SETUP.md`.
 - **22 Dec after 13:30 IST:** run `pnpm eval` and `pnpm eval --bonus` on the latest commit and show the results. Prompt version 4 has never been run on the real model. Fix what fails before the final runs, because the code must not change after that.
 - **22 and 23 Dec, final evals:** all 40 intents, three times. That is about 650 requests, more than one free day allows. Decided: no billing. The code of the agent and the evals must not change between the runs. About 350 requests in those two days are left for everything else. Then run `pnpm eval --report` and finish `evals/FAILURES.md`.
-- **Database:** the production branch holds test users and orders from local checks. After the deploy, use a separate Neon branch for local work. Delete the test rows in production only after the owner agrees.
+- **Database:** the production branch holds test users and orders from local checks. The owner moves local work to a Neon `dev` branch (step 5 of DEPLOY.md). The owner runs `pnpm cleanup` on the main branch once, after the last eval run on 23 Dec; the steps are in [EASY_TASKS.md](EASY_TASKS.md#clean-up-the-test-users). Nothing is deleted before that.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
+- **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
 - **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). Tasks 8 and 9 change `apps/web/lib`, so they wait until the final eval runs are over.
 
 ## 12. Decisions
@@ -273,5 +276,11 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | A button or a short "ok" in a Hinglish chat | The answer stays in Hinglish | `language`, `genie` |
 | A forgotten total, a false claim or the second question in a Hinglish or Hindi chat | Our sentence comes in the same language | `language`, `genie` |
 | Hindi words in a search | Translated, and never when a dish or a restaurant is named so | `search` |
+| Eval sitting close to its request limit | No new intent starts with fewer than 15 requests left. An intent that still runs into the limit is thrown away, never counted. | `evals/test/all-intents` |
+| Eval sitting capped at a number of intents | It stops there, and the same command does the rest | `evals/test/all-intents` |
+| `--max-requests 0`, `--intents abc` | Refused with a clear message | tried by hand |
+| Clean-up without `--before`, or with a time that is not one | Help or an error; nothing is read or deleted | tried by hand |
+| Clean-up of a user with a password, also one whose email looks like a test user's, also asked by id | Never deleted | `cleanup` |
+| Clean-up of test users made after the time | Kept | `cleanup` |
 
 Headers above 16 KB are refused by Node itself, without a JSON body.
