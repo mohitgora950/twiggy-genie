@@ -17,6 +17,8 @@ describe('languageOf', () => {
     'mera order kahan hai?',
     'isko do kar do',
     'mujhe doodh se allergy hai, please ek light dinner batao',
+    // Dish names are English words, so they must not hide the Hindi around them.
+    'Aapko Paneer Butter Masala chahiye ya Schezwan Fried Rice?',
   ])('reads "%s" as Hinglish', (text) => expect(languageOf([text])).toBe('hinglish'));
 
   it.each(['मुझे कुछ मीठा चाहिए', 'हाँ', 'एक dosa'])('reads "%s" as Hindi', (text) =>
@@ -29,6 +31,8 @@ describe('languageOf', () => {
     'biryani',
     'Something spicy under ₹300 in 30 minutes',
     'paneer butter masala and two rasmalai please',
+    // "Ya" is also English for yes, so it is not read as Hindi.
+    'ya, make it two please',
     'What does "meetha" mean on this menu, is it a dessert or something else?',
   ])('reads "%s" as English', (text) => expect(languageOf([text])).toBe('english'));
 

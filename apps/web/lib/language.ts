@@ -2,7 +2,8 @@ export type Language = 'english' | 'hinglish' | 'hindi';
 
 /** Hindi words in Latin letters that are neither English words nor names of dishes. */
 const HINGLISH = new Set(
-  `mujhe muje mujhko mera meri mere hum humein hume hamara hamare aap aapka tum bhai bhaiya yaar
+  `mujhe muje mujhko mera meri mere hum humein hume hamara hamare aap aapka aapke aapki aapko aapne
+  tum tumhe tumko bhai bhaiya yaar
   kuch kuchh khana khaana khane khilao khilaao khila khaunga khaungi chahiye chahie chaiye chahta chahti
   hai hain hoon hoga hua gaya gayi raha rahi karo kardo karna karke kar krdo dedo dijiye dena
   mangwao mangwa mangao mangana bhejo bhej lao dikhao batao bolo chalo chalega chalegi rehne ruko
