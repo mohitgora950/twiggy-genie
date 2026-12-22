@@ -64,6 +64,7 @@ M1 to M5, G1 and G3 are done. M6 needs its full runs. Voice, group orders and ti
 | `apps/web/app/`                                            | Pages: home, login, signup, profile, chat                                                                      |
 | `apps/web/app/api/`                                        | Server routes. They read the login cookie and pass calls on to the API; `chat` runs Genie.                     |
 | `apps/web/components/`                                     | Chat, message, tool card, order cards, cart panel, forms                                                       |
+| `apps/web/components/ideas.ts`, `speech.ts`                | Ideas for the time of day; speech to text in the browser                                                       |
 | `apps/web/lib/genie.ts`                                    | One turn of Genie, from the user's message to the streamed reply                                               |
 | `apps/web/lib/order-gate.ts`                               | Which order is pending, and what counts as a yes                                                               |
 | `apps/web/lib/output-check.ts`                             | Adds what the reply left out before a yes                                                                      |
@@ -87,7 +88,8 @@ M1 to M5, G1 and G3 are done. M6 needs its full runs. Voice, group orders and ti
 | `docs/DATASET_NOTES.md`                                    | Fields, edge cases, and sample intents with no exact match                                                     |
 | `docs/DECISIONS.md`                                        | Choices made, with reasons                                                                                     |
 | `docs/WALKTHROUGH.md`                                      | Answers to the four questions of the walkthrough                                                               |
-| `docs/EASY_TASKS.md`                                       | Twelve small tasks for 23 to 27 Dec                                                                            |
+| `docs/EASY_TASKS.md`                                       | Twelve small tasks for 23 to 27 Dec, and how to put the finished ones live                                     |
+| `docs/HANDOFF_FOR_GEMINI.md`                               | The whole project in one guide, for a new AI assistant                                                         |
 | `docs/MCP_CLIENT_SETUP.md`                                 | How to connect MCP Inspector and Claude Desktop                                                                |
 | `.github/workflows/ci.yml`                                 | Lint, typecheck, test, build and secret scan                                                                   |
 | `ARCHITECTURE.md`                                          | Full design                                                                                                    |
@@ -181,7 +183,7 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 - **Database:** the production branch holds test users and orders from local checks. The owner moves local work to a Neon `dev` branch (step 5 of DEPLOY.md). The owner runs `pnpm cleanup` on the main branch once, after the last eval run on 23 Dec; the steps are in [EASY_TASKS.md](EASY_TASKS.md#clean-up-the-test-users). Nothing is deleted before that.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
 - **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
-- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). Tasks 8 and 9 change `apps/web/lib`, so they wait until the final eval runs are over.
+- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). Tasks 4, 5 and 7 to 11 are built on the branch `feature/bonus-medium-tasks`, which waits until the final eval runs are over. How to merge it and how to go back is in [EASY_TASKS.md](EASY_TASKS.md#put-the-new-features-live).
 
 ## 12. Decisions
 
@@ -284,5 +286,13 @@ Every error is JSON in the form `{"error":{"code","message"}}`, never a stack tr
 | Clean-up without `--before`, or with a time that is not one | Help or an error; nothing is read or deleted | tried by hand |
 | Clean-up of a user with a password, also one whose email looks like a test user's, also asked by id | Never deleted | `cleanup` |
 | Clean-up of test users made after the time | Kept | `cleanup` |
+| "Haanji, do kar do", "haanji nahi", "haanji, par ek lassi bhi" | Not a yes, like the same words after "haan" | `order-gate` |
+| Ideas in the empty chat, at every hour and in every city | Two ideas, and never a dish that a city does not sell | `ideas` |
+| "Evening snack", "late night snack", "shaam ka nashta" in a search | The time is ignored; before, nothing was found | `search` |
+| User types while the browser listens | The typed words stay, the spoken ones come behind them | `speech`, checked in a browser |
+| Microphone refused or missing, silence, or a browser without speech recognition | "No microphone", nothing happens, or no button | `speech`, checked in a browser |
+| Cart emptied after a preview, then "yes" | No order, and the "Yes, order" button is gone | `genie`, `routes`, checked in a browser |
+| An order status we do not know | No text, never a wrong one | `tool-labels` |
+| Narrow phone, 320 pixels | A microphone picture instead of "Speak"; no sideways scrolling | checked in a browser |
 
 Headers above 16 KB are refused by Node itself, without a JSON body.

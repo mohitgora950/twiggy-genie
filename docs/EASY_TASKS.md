@@ -1,20 +1,22 @@
 # Easy tasks for 23 to 27 December
 
-Everything here is for you alone, without AI help. Every step says what to open and what to type. First the two final eval runs, the README numbers and the clean-up on 23 December, then the accounts and the monitor, then twelve small, real improvements, the most useful first. Nothing in tasks 1 to 12 is needed for the project to work. Tasks 4, 5 and 7 to 11 were tried out once on 21 December, with tests and a build, and then removed again, so the steps are known to work.
+Everything here is for you alone, without AI help. Every step says what to open and what to type. First the two final eval runs, the README numbers and the clean-up on 23 December, then the accounts and the monitor, then twelve small, real improvements. Nothing in tasks 1 to 12 is needed for the project to work.
+
+Tasks 4, 5 and 7 to 11 are already built, on the branch `feature/bonus-medium-tasks`. You only have to put them live: see [Put the new features live](#put-the-new-features-live).
 
 | Day    | Tasks                                                                                                                                                                                                                                                          |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 23 Dec | [The final eval runs](#the-final-eval-runs-on-23-december), [the README numbers](#put-the-numbers-into-the-readme), [the clean-up](#clean-up-the-test-users), [the monitor](#keep-the-site-awake), [two-factor login](#turn-on-two-factor-login), then 1 and 3 |
-| 24 Dec | 2, 4 and 5                                                                                                                                                                                                                                                     |
-| 25 Dec | 6 and 7                                                                                                                                                                                                                                                        |
-| 26 Dec | 8, 9, 10 and 11                                                                                                                                                                                                                                                |
+| 24 Dec | [Put the new features live](#put-the-new-features-live), then 2                                                                                                                                                                                                |
+| 25 Dec | 6                                                                                                                                                                                                                                                              |
+| 26 Dec | A free day, for whatever tasks 1 to 6 found                                                                                                                                                                                                                    |
 | 27 Dec | 12, then [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)                                                                                                                                                                                                    |
 
 Task 2 waits until 24 Dec because the two eval runs use about 455 of the 500 free Gemini requests of 23 Dec, and ten orders need about 55 more. If something breaks on any day, see [If something goes wrong](#if-something-goes-wrong).
 
 ## Before you start
 
-**Do not change code while the final evals are running.** Tasks 8 and 9 change `apps/web/lib`, and an eval run cannot continue after that. Do them only when the last full run is finished and saved.
+**Do not change code while the final evals are running,** and stay on `main`. The branch changes `apps/web/lib` and `apps/api/src`, and an eval run cannot continue after that. Merge it only when the last full run is finished, saved and pushed.
 
 **The same steps for every code task:**
 
@@ -57,11 +59,12 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 1. Open Git Bash in the project folder and get the newest version:
 
    ```bash
+   git switch main
    git pull
    git status
    ```
 
-   `git status` must say "nothing to commit, working tree clean".
+   `git status` must say "On branch main" and "nothing to commit, working tree clean".
 
 2. Check that no code changed since the run of 22 December. This must print `697870e`, the commit that run used:
 
@@ -105,7 +108,7 @@ Every finished intent is saved in `evals/results/unfinished-*.json`, and the sam
 | The window was closed, or the computer went to sleep                | Run the same command again. Only the intent that was running is lost.                                                                                                       |
 | Run 2 is not finished, and you start the run 3 command              | It finishes run 2 first and then stops. Start it once more for run 3.                                                                                                       |
 
-Until both runs are saved, change no code and do not do tasks 8 and 9.
+Until both runs are saved, change no code and do not merge the branch.
 
 ## Put the numbers into the README
 
@@ -138,6 +141,153 @@ Until both runs are saved, change no code and do not do tasks 8 and 9.
    `git status` must list only these files. `.env` must never be in it.
 
 8. Open https://github.com/mohitgora950/twiggy-genie/actions and wait until the newest run is green. Render deploys only after that. Then open https://twiggy-api-fv2i.onrender.com/health; `version` must be the first 7 letters of your commit (`git log -1 --format=%h`).
+
+## Put the new features live
+
+The branch `feature/bonus-medium-tasks` has tasks 4, 5 and 7 to 11, ready and tested. Nothing of it is live until you merge it into `main`.
+
+**Merge only when all of these are true:**
+
+- Runs 2 and 3 are finished, `pnpm eval --report` says "3 runs", and that commit is pushed and green.
+- You have an hour to look at the live site afterwards. Do not merge on 27 Dec.
+- Nobody is in the middle of a test on your site, because Render restarts the API.
+
+After the merge, never start another full eval run for the README. It would run on different code, and the report would then show only that run.
+
+### Way A: everything at once (recommended)
+
+One merge, one check of the live site, and one thing to undo if it breaks.
+
+1. In Git Bash, in the project folder:
+
+   ```bash
+   git switch main
+   git pull
+   git fetch origin
+   git merge --no-ff origin/feature/bonus-medium-tasks -m "feat: merge voice input, time-of-day ideas and small chat improvements"
+   ```
+
+   It must not say "CONFLICT". If it does, type `git merge --abort`; nothing has changed then. See the table below.
+
+2. Check it on your computer. All four must pass:
+
+   ```bash
+   pnpm install
+   pnpm lint
+   pnpm typecheck
+   pnpm test
+   pnpm build
+   ```
+
+3. Put it online:
+
+   ```bash
+   git push
+   ```
+
+4. Do [After every merge](#after-every-merge).
+
+### Way B: a part every day
+
+The commits of the branch are in this order, and each row contains all the rows above it. So always go from top to bottom, and never skip a row. You can take two rows on one day.
+
+| Day    | What goes live                                                              | Last commit of the part             |
+| ------ | --------------------------------------------------------------------------- | ----------------------------------- |
+| 24 Dec | 4: ideas for the time of day, and a search that ignores "evening" or "late" | `2a20ccb`                           |
+| 24 Dec | 5: speak a message                                                          | `6979ccd`                           |
+| 25 Dec | 7: empty the cart                                                           | `7cae4ef`                           |
+| 25 Dec | 8: friendly status words                                                    | `e51aacb`                           |
+| 26 Dec | 9: "haanji" is a yes                                                        | `86e4424`                           |
+| 26 Dec | 10: picture for a shared link                                               | `54de535`                           |
+| 26 Dec | 11: page titles                                                             | `cdfcfad`                           |
+| 26 Dec | The documents: this page, the edge cases and the handoff guide              | `origin/feature/bonus-medium-tasks` |
+
+For each part, use the commit from the table in place of `COMMIT`, and say in the message what it is:
+
+```bash
+git switch main
+git pull
+git fetch origin
+git merge --no-ff COMMIT -m "feat: merge time-of-day ideas"
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+git push
+```
+
+Then do [After every merge](#after-every-merge).
+
+The merge commit has the date of the day you make it. The commits inside keep 22 Dec, the day they were written, and that is right: do not change dates. New commits of your own also come from the README numbers (23 Dec), tasks 1 to 3, task 6 and task 12.
+
+### After every merge
+
+1. Wait until https://github.com/mohitgora950/twiggy-genie/actions is green. Vercel puts the web app online at once. Render waits for the green checks and then needs a few minutes.
+2. Open https://twiggy-api-fv2i.onrender.com/health. `version` must be the first 7 letters of `git log -1 --format=%h`.
+3. In a private window, order something as a guest up to "Delivered". This uses about five Gemini requests.
+4. Try what is new:
+
+   | Task | What to look at                                                                                                                                                                                                               |
+   | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | 4    | The empty chat starts with two ideas that fit the time of day                                                                                                                                                                 |
+   | 5    | In Chrome: press "Speak" (a microphone on a phone), allow the microphone, say "masala dosa please". The words appear in the box, and nothing is sent. This was tested with a simulated microphone only, so do try a real one. |
+   | 7    | With a dish in the cart, press "Empty the cart". The cart is empty and the "Yes, order" button is gone.                                                                                                                       |
+   | 8    | After an order, the line below "Placed the order" says "Order placed", not "Status: PLACED"                                                                                                                                   |
+   | 9    | Answer a preview with "haanji". It orders.                                                                                                                                                                                    |
+   | 10   | Send the link to yourself in WhatsApp. A picture and a title appear.                                                                                                                                                          |
+   | 11   | The browser tabs of the login, sign-up and chat pages have their own names                                                                                                                                                    |
+
+5. When all parts are live, change these lines in `README.md`, then run `pnpm format` and `pnpm lint`:
+   - **Feature status:** "Bonus: time-of-day suggestions" becomes "Done, tested on the real model on 22 Dec". "Bonus: voice ordering" becomes "Partial: you can speak a message, Genie answers in text".
+   - **Tests:** the number of tests becomes the one that `pnpm test` prints. It was 867 on the branch.
+   - **AI usage log:** add a line below the last one. Change the last part to what you really did:
+
+     ```md
+     | 2026-12-22 | Claude Code in Antigravity IDE | Tasks 4, 5 and 7 to 11 on a branch: code, tests, a test on the real model, merge steps and a handoff guide | chose the tasks, set the limit of 470 model requests, merged and checked the live site myself |
+     ```
+
+   Commit: `docs: describe the new chat features`
+
+### If the merge does not work
+
+| What you see                                    | What to do                                                                                                                                                                                                                               |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONFLICT`                                      | `git merge --abort`. Your `main` is as before. The branch leaves the README alone, so this happens only if you changed the same code yourself. Take back that change first, or leave the branch out: the project is complete without it. |
+| A check fails on your computer, before the push | `git reset --hard origin/main` takes the merge back. It also deletes changes you did not commit, so look at `git status` first.                                                                                                          |
+| `pnpm test` fails only in `live-orders`         | The computer was too busy; this happened once on 22 Dec. Run `pnpm test --maxWorkers=50%`, which starts fewer tests at once.                                                                                                             |
+
+### If the live site breaks after a merge
+
+The database does not change with this branch, so going back is always safe. First bring the old version back, then clean up the code.
+
+**1. Bring the old version back, in two minutes**
+
+- **Web app:** https://vercel.com, the project, the menu of the current deployment, **Instant Rollback**. The free plan can go back one deployment. From then on, Vercel no longer puts new pushes online by itself.
+- **API:** https://dashboard.render.com, `twiggy-api`, **Events**, **Rollback** on the deploy before. This also turns automatic deploys off.
+
+If only the web app is broken, roll back only the web app. The old web app and the new API work together, and so do the new web app and the old API.
+
+**2. Take the merge out of `main`**
+
+```bash
+git switch main
+git pull
+git log --merges --oneline -5
+git revert -m 1 MERGE-COMMIT
+pnpm test
+git push
+```
+
+`MERGE-COMMIT` is the first word in the line of your merge. Git opens an editor with a message; save and close it, or add `--no-edit`. If you merged in parts, undo the newest part first.
+
+**3. Turn automatic deploys on again**
+
+- **Render:** `twiggy-api`, **Settings**, **Auto-Deploy**, back to "After CI Checks Pass".
+- **Vercel:** open **Deployments**, choose the new deployment of your revert, and **Promote** it to production. Look at the project page afterwards: it must no longer say that it is rolled back.
+
+Then open `/health` and the web app again, and place one order.
+
+**To bring a reverted part back later,** a second `git merge` does nothing, because Git knows these commits already. Undo the undo: `git revert REVERT-COMMIT`, then fix what was broken.
 
 ## Clean up the test users
 
@@ -285,136 +435,11 @@ The page already uses the live URL. On 22 Dec the token, `tools/list`, a search 
 
 ## 4. Ideas that fit the time of day
 
-- **Why:** "suggestions based on time of day" is on the bonus list.
-- **Files:** new `apps/web/components/ideas.ts`, new `apps/web/test/ideas.test.ts`, `apps/web/components/chat.tsx`
-
-**Steps**
-
-1. Create `apps/web/components/ideas.ts`:
-
-   ```ts
-   /** Ideas for the empty chat that fit the time of day in India. */
-   export function ideasFor(now: Date): string[] {
-     const hour = (now.getUTCHours() + 5.5 + now.getUTCMinutes() / 60) % 24;
-     if (hour >= 5 && hour < 11) return ['Idli for breakfast', 'Ek masala dosa khilao'];
-     if (hour >= 11 && hour < 16) return ['A light lunch under ₹300', 'A veg thali'];
-     if (hour >= 16 && hour < 19) return ['Pani puri for two', 'Something sweet with my tea'];
-     if (hour >= 19 && hour < 23) return ['A light dinner for two', 'Something spicy under ₹400'];
-     return ['A late snack in 30 minutes', 'Kuch meetha khilao'];
-   }
-   ```
-
-2. Create `apps/web/test/ideas.test.ts`:
-
-   ```ts
-   import { expect, it } from 'vitest';
-   import { ideasFor } from '../components/ideas';
-
-   it.each([
-     ['08:00', 'Idli for breakfast'],
-     ['13:00', 'A light lunch under ₹300'],
-     ['17:30', 'Pani puri for two'],
-     ['20:00', 'A light dinner for two'],
-     ['01:00', 'A late snack in 30 minutes'],
-   ])('at %s suggests "%s"', (time, idea) => {
-     expect(ideasFor(new Date(`2026-12-24T${time}:00+05:30`))).toContain(idea);
-   });
-   ```
-
-3. In `apps/web/components/chat.tsx`, add below the import of `Composer`:
-
-   ```ts
-   import { ideasFor } from './ideas';
-   ```
-
-4. In the same file, delete the line `'A light dinner for two',` from `IDEAS`.
-5. Find `const isNew = messages.length === 0;` and add above it:
-
-   ```ts
-   const [ideas, setIdeas] = useState(IDEAS);
-   useEffect(() => setIdeas([...ideasFor(new Date()), ...IDEAS]), []);
-   ```
-
-6. Change `{IDEAS.map((idea) => (` to `{ideas.map((idea) => (`.
-
-**Test:** the new test passes, and the empty chat starts with two ideas for this time of day.
-
-**Commit:** `feat(web): suggest dishes that fit the time of day`
+**Built, on the branch.** `apps/web/components/ideas.ts` gives two ideas for breakfast, lunch, the evening, dinner or late at night, in Indian time. They never name a dish, because no dish is sold in all six cities. A search now also ignores words such as "evening" and "late" (`apps/api/src/domain/query.ts`); before, "an evening snack" found nothing.
 
 ## 5. Speak instead of typing
 
-- **Why:** "voice ordering" is on the bonus list. This is the first half of it: speech in.
-- **Files:** new `apps/web/components/voice-button.tsx`, `apps/web/components/composer.tsx`
-
-**Steps**
-
-1. Create `apps/web/components/voice-button.tsx`:
-
-   ```tsx
-   'use client';
-
-   import { useEffect, useState } from 'react';
-
-   /** The parts of the browser's speech recognition that are used here. */
-   interface Recognition {
-     lang: string;
-     onresult: ((event: { results: { transcript: string }[][] }) => void) | null;
-     onend: (() => void) | null;
-     start: () => void;
-   }
-   type SpeechWindow = Partial<
-     Record<'SpeechRecognition' | 'webkitSpeechRecognition', new () => Recognition>
-   >;
-
-   function findRecognition() {
-     const { SpeechRecognition, webkitSpeechRecognition } = window as unknown as SpeechWindow;
-     return SpeechRecognition ?? webkitSpeechRecognition;
-   }
-
-   /** Writes what the user says into the message box. The user still presses Send. */
-   export function VoiceButton({ onText }: { onText: (text: string) => void }) {
-     const [supported, setSupported] = useState(false);
-     const [listening, setListening] = useState(false);
-     useEffect(() => setSupported(findRecognition() !== undefined), []);
-     if (!supported) return null;
-
-     function listen() {
-       const Speech = findRecognition();
-       if (!Speech) return;
-       const recognition = new Speech();
-       recognition.lang = 'en-IN';
-       recognition.onresult = ({ results }) => onText(results[0]?.[0]?.transcript ?? '');
-       recognition.onend = () => setListening(false);
-       setListening(true);
-       recognition.start();
-     }
-     return (
-       <button type="button" className="button-quiet" disabled={listening} onClick={listen}>
-         {listening ? 'Listening…' : 'Speak'}
-       </button>
-     );
-   }
-   ```
-
-2. In `apps/web/components/composer.tsx`, add below the first import:
-
-   ```ts
-   import { VoiceButton } from './voice-button';
-   ```
-
-3. In the same file, find `{busy ? (` and add above it:
-
-   ```tsx
-   {
-     !busy && <VoiceButton onText={(spoken) => setText(`${text} ${spoken}`.trim())} />;
-   }
-   ```
-
-4. In the README, change "Bonus: voice ordering" in the feature status to "Partial: you can speak a message, Genie answers in text".
-
-**Test:** open the chat in Chrome, press "Speak", allow the microphone and say "masala dosa please". The words must appear in the box, and nothing is sent until you press Send. The button is hidden in browsers without speech recognition, such as Firefox. Only the button was tried on 21 December, not a real microphone.
-
-**Commit:** `feat(web): let users speak their message`
+**Built, on the branch.** `apps/web/components/voice-button.tsx` and `speech.ts`. The words go into the message box behind what is typed already, and you still press Send. The button says "No microphone" when access is refused, and it is hidden in browsers without speech recognition, such as Firefox. Genie does not speak: that half of "voice ordering" is not built.
 
 ## 6. Show live tracking in the README
 
@@ -441,140 +466,23 @@ The page already uses the live URL. On 22 Dec the token, `tools/list`, a search 
 
 ## 7. A button to empty the cart
 
-- **Why:** today a user has to ask Genie to empty the cart, which costs a message of the daily limit.
-- **Files:** `apps/web/app/api/cart/route.ts`, `apps/web/components/cart-panel.tsx`, `apps/web/components/chat.tsx`, `apps/web/test/routes.test.ts`
-
-**Steps**
-
-1. In `apps/web/app/api/cart/route.ts`, add as the last line:
-
-   ```ts
-   export const DELETE = () => forward('/cart', { method: 'DELETE' });
-   ```
-
-2. In `apps/web/components/cart-panel.tsx`, add `onClear: () => void;` below `onForgetAllergens: () => void;`, and add `onClear` to the list in `CartPanel({ cart, profile, onForgetAllergens })`.
-3. In the same file, add below `<PriceRows price={cart} />`:
-
-   ```tsx
-   <button type="button" className="text-sm font-semibold underline" onClick={onClear}>
-     Empty the cart
-   </button>
-   ```
-
-4. In `apps/web/components/chat.tsx`, add above `const logOut = async () => {`:
-
-   ```ts
-   const clearCart = async () => {
-     await send('DELETE', '/api/cart').catch(() => undefined);
-     await loadCart();
-   };
-   ```
-
-5. In the same file, add `onClear={clearCart}` to `<CartPanel ... />`.
-6. In `apps/web/test/routes.test.ts`, change `import { GET as cart }` to `import { DELETE as emptyCart, GET as cart }`, and add at the end of the file:
-
-   ```ts
-   it('empties the cart', async () => {
-     await guest();
-     const answer = (await (await emptyCart()).json()) as { cart: { items: unknown[] } };
-     expect(answer.cart.items).toEqual([]);
-   });
-   ```
-
-**Test:** add a dish through the chat and press "Empty the cart". The panel is empty. If you then say yes to the old preview, Genie must not order.
-
-**Commit:** `feat(web): add a button to empty the cart`
+**Built, on the branch.** In the cart panel. It is hidden while Genie works. With an empty cart the "Yes, order" button goes away, and a typed "yes" does not order either.
 
 ## 8. Friendly words for the order status
 
-- **Why:** the tool list still says "Status: PREPARING", which reads like code.
-- **Files:** `apps/web/lib/tool-labels.ts`, `apps/web/test/tool-labels.test.ts`
-- **Wait for:** the last final eval run
-
-**Steps**
-
-1. In `apps/web/test/tool-labels.test.ts`, change `'Status: PREPARING'` to `'Being cooked'`. Run `pnpm test`. This test now fails, which is right.
-2. In `apps/web/lib/tool-labels.ts`, add below the first import:
-
-   ```ts
-   import { STAGES } from './live-order';
-   ```
-
-3. In the same file, replace the last two lines of the `switch`, from `default:` on, with:
-
-   ```ts
-   default: {
-     const { status } = output as Order;
-     return STAGES.find(([name]) => name === status)?.[1] ?? 'Cancelled';
-   }
-   ```
-
-**Test:** the test passes again. In the chat, "Placed the order" now has "Order placed" below it.
-
-**Commit:** `feat(web): show the order status in plain words`
+**Built, on the branch.** `apps/web/lib/tool-labels.ts` uses the same words as the order card, such as "Being cooked".
 
 ## 9. Understand "haanji" as a yes
 
-- **Why:** many people write it as one word. Today Genie asks a second time.
-- **Files:** `apps/web/lib/order-gate.ts`, `apps/web/test/order-gate.test.ts`
-- **Wait for:** the last final eval run
-
-**Steps**
-
-1. In `apps/web/test/order-gate.test.ts`, add below `'haan ji',`:
-
-   ```ts
-   'haanji',
-   'jee haan',
-   ```
-
-2. In `apps/web/lib/order-gate.ts`, change `haan|haa|han|ji|` in `YES` to `haan|haa|han|haanji|jee|ji|`.
-3. In the same file, change `haa han ji kar` in `HARMLESS` to `haa han haanji jee ji kar`.
-
-Add only words that can never mean anything else. A wrong yes costs money, a missed yes costs one message.
-
-**Test:** `pnpm test` passes, with two new cases.
-
-**Commit:** `feat(web): accept "haanji" as a yes`
+**Built, on the branch.** `apps/web/lib/order-gate.ts` also accepts "jee". "Haanji, do kar do" is still not a yes, because "do" means two. Genie answers "haanji" in Hinglish.
 
 ## 10. A picture when someone shares the link
 
-- **Why:** a link in WhatsApp or LinkedIn looks empty today. With this it shows the app.
-- **Files:** new `apps/web/app/opengraph-image.png`, `apps/web/app/layout.tsx`
-
-**Steps**
-
-1. Copy `docs/images/genie-chat.png` to `apps/web/app/opengraph-image.png`. Next.js finds it by its name.
-2. In `apps/web/app/layout.tsx`, add below `export const metadata: Metadata = {`, with your real web URL:
-
-   ```ts
-   metadataBase: new URL('https://YOUR-WEB-URL.vercel.app'),
-   openGraph: { title: 'Twiggy Genie', description: 'Order food by chatting with Genie.' },
-   ```
-
-**Test:** after the deploy, send the link to yourself in WhatsApp. The title and the picture appear.
-
-**Commit:** `feat(web): show a preview when the link is shared`
+**Built, on the branch.** `apps/web/app/opengraph-image.png`, 1200 by 630 pixels, with a real screenshot. The address of the site is in `apps/web/app/layout.tsx`; change it there if the web address ever changes.
 
 ## 11. A title for every page
 
-- **Why:** all tabs except the profile are called "Twiggy Genie". Titles help people with many tabs, and people who use a screen reader.
-- **Files:** `apps/web/app/login/page.tsx`, `apps/web/app/signup/page.tsx`, `apps/web/app/chat/page.tsx`
-
-**Steps**
-
-1. In `login/page.tsx`, add above `export default function`:
-
-   ```ts
-   export const metadata = { title: 'Log in · Twiggy Genie' };
-   ```
-
-2. Do the same in `signup/page.tsx` with `Sign up`.
-3. Do the same in `chat/page.tsx` with `Chat`, above `export default async function`.
-
-**Test:** open the three pages and read the browser tabs.
-
-**Commit:** `feat(web): give every page its own title`
+**Built, on the branch.** The login, sign-up and chat pages each have their own title.
 
 ## 12. The final check and the submission
 
