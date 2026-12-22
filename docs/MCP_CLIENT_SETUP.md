@@ -2,14 +2,14 @@
 
 This page connects MCP Inspector, Claude Desktop or any other MCP client to Twiggy, so you can order food from it.
 
-|               |                                                                                                                |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Endpoint**  | `http://localhost:4000/mcp` on your computer. The public URL will be in the [README](../README.md#live-links). |
-| **Transport** | Streamable HTTP, without sessions                                                                              |
-| **Access**    | `Authorization: Bearer <token>` on every request                                                               |
-| **Tools**     | 8, listed in the [README](../README.md#mcp-tools)                                                              |
+|               |                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| **Endpoint**  | `https://twiggy-api-fv2i.onrender.com/mcp`, or `http://localhost:4000/mcp` on your computer |
+| **Transport** | Streamable HTTP, without sessions                                                           |
+| **Access**    | `Authorization: Bearer <token>` on every request                                            |
+| **Tools**     | 8, listed in the [README](../README.md#mcp-tools)                                           |
 
-Start the API first, as described in the [quick start](../README.md#quick-start).
+The commands use the live server. It runs on a free plan and sleeps when nobody uses it, so the first request can take up to a minute. To use your own computer instead, start the API as described in the [quick start](../README.md#quick-start) and write `http://localhost:4000` in place of the live address.
 
 ## 1. Get a token
 
@@ -18,7 +18,7 @@ This creates a new test user and prints a token that lasts 24 hours.
 Git Bash, macOS or Linux:
 
 ```bash
-curl -s -X POST http://localhost:4000/api/eval/token \
+curl -s -X POST https://twiggy-api-fv2i.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -27,7 +27,7 @@ Windows PowerShell:
 
 ```powershell
 $profileJson = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-(Invoke-RestMethod -Method Post http://localhost:4000/api/eval/token -ContentType application/json -Body $profileJson).token
+(Invoke-RestMethod -Method Post https://twiggy-api-fv2i.onrender.com/api/eval/token -ContentType application/json -Body $profileJson).token
 ```
 
 The commands below are for Git Bash, macOS or Linux. Save the token there first:
@@ -46,7 +46,7 @@ A token gives full access to its user's cart and orders, so do not share it.
 
 ```bash
 npx @modelcontextprotocol/inspector --transport http \
-  --server-url http://localhost:4000/mcp \
+  --server-url https://twiggy-api-fv2i.onrender.com/mcp \
   --header "Authorization: Bearer $TOKEN"
 ```
 
@@ -66,7 +66,7 @@ npx @modelcontextprotocol/inspector --transport http \
 List the tools:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:4000/mcp \
+npx @modelcontextprotocol/inspector --cli https://twiggy-api-fv2i.onrender.com/mcp \
   --transport http --header "Authorization: Bearer $TOKEN" \
   --method tools/list
 ```
@@ -74,7 +74,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:4000/mcp \
 Call one:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:4000/mcp \
+npx @modelcontextprotocol/inspector --cli https://twiggy-api-fv2i.onrender.com/mcp \
   --transport http --header "Authorization: Bearer $TOKEN" \
   --method tools/call --tool-name search_restaurants --tool-arg query=dosa
 ```
@@ -94,7 +94,7 @@ Claude Desktop starts local programs, so [mcp-remote](https://www.npmjs.com/pack
          "args": [
            "-y",
            "mcp-remote",
-           "http://localhost:4000/mcp",
+           "https://twiggy-api-fv2i.onrender.com/mcp",
            "--header",
            "Authorization:${AUTH_HEADER}"
          ],
@@ -114,7 +114,7 @@ Keep `Authorization:${AUTH_HEADER}` exactly as shown, without a space after the 
 Use the endpoint and the header from the top of this page. To check the connection without a client:
 
 ```bash
-curl -s -X POST http://localhost:4000/mcp \
+curl -s -X POST https://twiggy-api-fv2i.onrender.com/mcp \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

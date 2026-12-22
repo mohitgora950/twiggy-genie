@@ -86,10 +86,10 @@ Things to try in the chat:
 
 ## Get a test token
 
-This creates a new user with the given profile and returns a token that lasts 24 hours. The commands are for Git Bash, macOS or Linux.
+This creates a new user with the given profile and returns a token that lasts 24 hours. The command is for Git Bash, macOS or Linux, and uses the live API. The free server sleeps when nobody uses it, so the first request can take up to a minute. To use your own computer, write `http://localhost:4000` in place of the live address.
 
 ```bash
-curl -X POST http://localhost:4000/api/eval/token \
+curl -X POST https://twiggy-api-fv2i.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -105,7 +105,7 @@ The response is `{"token":"..."}`. Send it as `Authorization: Bearer <token>`.
 
 ## Connect an MCP client
 
-The endpoint is `http://localhost:4000/mcp` (Streamable HTTP). Send your token with every request as `Authorization: Bearer <token>`.
+The endpoint is `https://twiggy-api-fv2i.onrender.com/mcp` (Streamable HTTP), or `http://localhost:4000/mcp` on your computer. Send your token with every request as `Authorization: Bearer <token>`.
 
 [docs/MCP_CLIENT_SETUP.md](docs/MCP_CLIENT_SETUP.md) has the exact steps for MCP Inspector and Claude Desktop.
 
