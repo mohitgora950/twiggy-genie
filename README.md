@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** the web chat, the MCP server and the REST API are live, with live order tracking, the usual order and Hinglish. The first full eval run on the real model is done: 40 of 40 sample requests, 0 rule violations, on 22 Dec; see [Eval results](#eval-results). Two more full runs follow on 23 Dec. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** the web chat, the MCP server and the REST API are live, with live order tracking, the usual order and Hinglish. The first full eval run on the real model is done: 40 of 40 sample requests, 0 rule violations, on 22 Dec; see [Eval results](#eval-results). Two more full runs follow on 23 Dec.
 
 ## Live links
 
@@ -11,6 +11,8 @@ Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server t
 | Web app      | https://twiggy-genie-lyart.vercel.app    |
 | API          | https://twiggy-api-fv2i.onrender.com     |
 | MCP endpoint | https://twiggy-api-fv2i.onrender.com/mcp |
+
+No login is needed: open the web app and choose **Try it without an account**. The [demo login](#test-logins) works there too. The API runs on a free plan; if it has been idle, the first request can take up to a minute.
 
 ## Screenshot
 
@@ -119,7 +121,7 @@ To order: search, add to the cart, preview, get a yes from the user, then place.
 | `get_menu`           | `restaurant_id`; optional `query`, `veg_only`, `max_price`, `spice_min`, `spice_max`, `safe_only`, `extra_allergens`                                                 | `restaurant` and `dishes`, each with `safe_for_you` and `blocked_reasons`                                                           |
 | `add_to_cart`        | `dish_id`; optional `quantity` (0 to 20), `mode` (`add` or `set`), `extra_allergens`, `replace_cart`                                                                 | Updated cart. `mode: "set"` changes a quantity, and 0 removes the dish.                                                             |
 | `view_cart`          | None                                                                                                                                                                 | `items`, price breakdown, `budget_exceeded`, `eta_minutes`, `warnings`                                                              |
-| `preview_order`      | Optional `address_override`                                                                                                                                          | `confirmation_id`, `expires_at`, items, price breakdown, address, ETA, `budget_exceeded`, `requires_extra_confirmation`, `warnings` |
+| `preview_order`      | Optional `address_override` (text)                                                                                                                                   | `confirmation_id`, `expires_at`, items, price breakdown, address, ETA, `budget_exceeded`, `requires_extra_confirmation`, `warnings` |
 | `place_order`        | `confirmation_id`; `acknowledge_high_value` for totals above ₹2,000                                                                                                  | The order: `id`, `status`, items, price breakdown, address, ETA                                                                     |
 | `track_order`        | Optional `order_id`; the latest order without it                                                                                                                     | The order with its `history`                                                                                                        |
 | `cancel_order`       | `order_id`                                                                                                                                                           | The cancelled order. Works only before the kitchen starts.                                                                          |
@@ -216,7 +218,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 822 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 833 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 
@@ -239,7 +241,7 @@ ARCHITECTURE.md  Design, data model and trade-offs
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | M1 Auth and profile            | Done                                                                                 |
 | M2 Commerce API                | Done                                                                                 |
-| M3 MCP server                  | Done, not hosted yet                                                                 |
+| M3 MCP server                  | Done, live, checked with MCP Inspector                                               |
 | M4 Genie agent                 | Done                                                                                 |
 | M5 Guardrails                  | Done                                                                                 |
 | M6 Evals                       | Partial: 1 of 3 full runs done on 22 Dec, 40 of 40 passed; two more follow on 23 Dec |
@@ -253,7 +255,7 @@ ARCHITECTURE.md  Design, data model and trade-offs
 
 ## Test logins
 
-`pnpm seed` creates a demo user: vegetarian, allergic to peanuts, in Bengaluru, with a ₹500 budget.
+`pnpm seed` creates a demo user: vegetarian, allergic to peanuts, in Bengaluru, with a ₹500 budget. The live site has the same user.
 
 - **Email:** `demo@twiggy.test`
 - **Password:** `twiggy-demo`
