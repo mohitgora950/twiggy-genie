@@ -59,7 +59,7 @@ Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of th
 
    `git status` must say "nothing to commit, working tree clean".
 
-2. Check that no code changed since the run of 22 December. This must print `not yet known`, the commit that run used. (If the commit was never filled in here, skip this step. `pnpm eval --report` in step 5 shows it anyway.)
+2. Check that no code changed since the run of 22 December. This must print `697870e`, the commit that run used. (If the commit was never filled in here, skip this step. `pnpm eval --report` in step 5 shows it anyway.)
 
    ```bash
    git log -1 --format=%h -- apps/api/src apps/api/drizzle apps/web/lib evals/src data
