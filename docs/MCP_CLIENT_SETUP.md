@@ -53,10 +53,10 @@ npx @modelcontextprotocol/inspector --transport http \
 1. Open the link that the command prints.
 2. Connect with the switch on the server card.
 3. Open **Tools**. You should see 8 tools.
-4. Run `search_restaurants`, for example with `query` set to `dosa`, and copy a dish id such as `D0001`.
+4. Run `search_restaurants`, for example with `query` set to `dosa`. Each restaurant in the result has `top_matches`; copy the `id` of one dish, such as `D2118` (Masala Dosa in Bengaluru).
 5. Run `add_to_cart` with that id as `dish_id`.
 6. Run `preview_order` and copy the `confirmation_id`.
-7. Run `place_order` with that id within 5 minutes.
+7. Run `place_order` with that id within 5 minutes. Using the same id twice gives `CONFIRMATION_USED`, and a made-up one `CONFIRMATION_INVALID`.
 8. Run `track_order` to watch the order move.
 
 ![MCP Inspector showing the 8 tools and a placed order](images/mcp-inspector-order.png)
