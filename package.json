@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r --parallel typecheck && tsc -p tests",
     "test": "vitest run",
     "seed": "pnpm --filter @twiggy/api seed",
+    "cleanup": "pnpm --filter @twiggy/api cleanup",
     "db:generate": "pnpm --filter @twiggy/api db:generate",
     "eval": "pnpm --filter @twiggy/evals eval"
   },
