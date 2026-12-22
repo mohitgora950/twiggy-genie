@@ -13,6 +13,7 @@ interface SearchText {
 const FILLER = new Set(
   `a an the some any something food foods dish dishes please order want for and
   breakfast lunch dinner snack snacks meal meals supper
+  morning afternoon evening night midnight late today tonight subah shaam raat
   spicy hot mild light quick tasty nice good best fresh cheap
   kuch kuchh khana khane khaana mujhe mujhko ek aur ka ke ki ko se wala wali wale chahiye liye
   teekha tikha teekhi tikhi halka sasta sasti garam accha acha achha nashta naashta
