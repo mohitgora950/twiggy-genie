@@ -135,6 +135,13 @@ describe('tool arguments', () => {
     expect((await toolError(name, args)).code).toBe('NOT_FOUND');
   });
 
+  it.each([
+    ['get_menu', { restaurant_id: 'Dosa Junction 7' }, 'search_restaurants'],
+    ['add_to_cart', { dish_id: 'Gulab Jamun' }, 'get_menu'],
+  ])('%s with a guessed id %j says where real ids come from', async (name, args, source) => {
+    expect((await toolError(name, args)).message).toContain(source);
+  });
+
   it('has nothing to preview in an empty cart', async () => {
     expect((await toolError('preview_order', undefined)).code).toBe('CART_EMPTY');
   });

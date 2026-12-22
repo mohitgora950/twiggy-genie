@@ -4,7 +4,7 @@ import { MAX_QUANTITY, type AddItemInput } from '../domain/commerce.js';
 import type { Point } from '../domain/delivery.js';
 import { HIGH_VALUE_LIMIT, priceBreakdown } from '../domain/pricing.js';
 import { blocksFor, type Guard } from '../domain/safety.js';
-import { AppError, notFound, notInCart } from '../errors.js';
+import { AppError, notInCart, unknownDish } from '../errors.js';
 import {
   deleteLine,
   emptyCart,
@@ -127,7 +127,7 @@ export async function addToCart(db: Database, user: User, input: AddItemInput) {
   if (input.mode === 'set' && input.quantity === 0) return setQuantity(db, user, input.dish_id, 0);
 
   const found = await findDish(db, input.dish_id);
-  if (!found) throw notFound('Dish');
+  if (!found) throw unknownDish();
   const { dish, restaurant } = found;
 
   return db.transaction(async (tx) => {

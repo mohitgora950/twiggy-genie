@@ -11,7 +11,7 @@ import {
   searchSchema,
   setQuantitySchema,
 } from '../domain/commerce.js';
-import { notFound, notInCart } from '../errors.js';
+import { notFound, notInCart, unknownRestaurant } from '../errors.js';
 import { getAuth, requireAuth } from '../http/auth.js';
 import { sendEvents } from '../http/events.js';
 import { readQuery } from '../http/query.js';
@@ -53,7 +53,7 @@ export function commerceRoutes(db: Database, simulator: Simulator): Router {
   router.get('/restaurants/:id/menu', auth, async (req, res) => {
     const filters = menuFiltersSchema.parse(readQuery(req.query, FILTER_TYPES));
     const id = restaurantIdSchema.safeParse(req.params.id);
-    if (!id.success) throw notFound('Restaurant');
+    if (!id.success) throw unknownRestaurant();
     res.json(await getMenu(db, getAuth(res).user, id.data, filters));
   });
 
