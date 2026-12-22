@@ -8,6 +8,7 @@ import { loadIntents } from '../src/intents';
 import { summarise } from '../src/report';
 import { runIntents } from '../src/runner';
 import { startApi } from '../src/stack';
+import { counted, createBudget, type Budget } from '../src/budget';
 import { openRun, type Measured, type Result } from '../src/unfinished';
 import { idealModel } from './ideal-model';
 
@@ -24,6 +25,7 @@ async function run(
   code: string,
   createModel: (meter: Measured) => LanguageModelV3,
   some = intents,
+  limits: { budget?: Budget; maxIntents?: number; requestsPerIntent?: number } = {},
 ) {
   const meter: Measured = { waitedMs: 0, retries: {} };
   const ids = some.map(({ id }) => id);
@@ -36,6 +38,7 @@ async function run(
     unfinished,
     intents: some,
     onResult: (result) => seen.push(result),
+    ...limits,
   });
   return { stoppedAt, seen, run: unfinished.run };
 }
@@ -77,10 +80,46 @@ it('stops at the daily quota, and does only the rest the next day', async () => 
     },
     some,
   );
-  expect(first.stoppedAt?.id).toBe(3);
+  expect(first.stoppedAt).toMatchObject({ intent: { id: 3 }, reason: 'daily quota' });
   expect(first.seen.map(({ intent }) => intent.id)).toEqual([1, 2]);
   const second = await run('quota', idealModel, some);
   expect(second.stoppedAt).toBeUndefined();
   expect(second.seen.map(({ intent }) => intent.id)).toEqual([3, 4]);
   expect(second.run.results).toHaveLength(4);
+});
+
+it('runs only as many intents as asked, and the rest later', async () => {
+  const some = intents.slice(4, 8);
+  const first = await run('two', idealModel, some, { maxIntents: 2 });
+  expect(first.stoppedAt).toMatchObject({ intent: { id: 7 }, reason: 'intent limit' });
+  expect(first.seen.map(({ intent }) => intent.id)).toEqual([5, 6]);
+  const second = await run('two', idealModel, some);
+  expect(second.stoppedAt).toBeUndefined();
+  expect(second.seen.map(({ intent }) => intent.id)).toEqual([7, 8]);
+});
+
+it('stops before the request limit, and saves what is done', async () => {
+  const budget = createBudget(40);
+  const some = intents.slice(0, 10);
+  const first = await run('budget', () => counted(idealModel(), budget), some, { budget });
+  expect(first.stoppedAt?.reason).toBe('request limit');
+  expect(first.seen.length).toBeGreaterThan(2);
+  expect(first.seen.every(({ verdict }) => verdict.success)).toBe(true);
+  expect(budget.used()).toBeLessThanOrEqual(40);
+  expect(budget.left()).toBeLessThan(15);
+  expect(budget.refused()).toBe(false);
+
+  const rest = await run('budget', idealModel, some);
+  expect(rest.run.results).toHaveLength(10);
+});
+
+it('never counts an intent that ran into the limit', async () => {
+  const budget = createBudget(3);
+  const some = intents.slice(0, 2);
+  const options = { budget, requestsPerIntent: 1 };
+  const first = await run('tight', () => counted(idealModel(), budget), some, options);
+  expect(first.stoppedAt).toMatchObject({ intent: { id: 1 }, reason: 'request limit' });
+  expect(first.seen).toEqual([]);
+  expect(budget.refused()).toBe(true);
+  expect(budget.used()).toBe(3);
 });

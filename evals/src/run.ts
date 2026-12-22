@@ -6,6 +6,7 @@ import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { readConfig } from '../../apps/web/lib/config';
 import { DAILY_QUOTA, geminiModels, withRetry } from '../../apps/web/lib/model';
 import { PROMPT_VERSION } from '../../apps/web/lib/prompt';
+import { counted, createBudget, REQUESTS_PER_INTENT } from './budget';
 import { BONUS_CHATS, CHATS, runChats } from './chats';
 import { loadIntents, SMALL_SET } from './intents';
 import { officialRuns, renderReport, summarise, writeReport } from './report';
@@ -21,10 +22,13 @@ const HELP = `Runs sample intents through Genie and checks the result.
   pnpm eval --bonus         conversations in Hinglish and Hindi, and the usual order
   pnpm eval --report        put all complete runs of the newest version into the README
   pnpm eval --fresh         start over instead of finishing an earlier run
+  pnpm eval --max-requests 200  stop before this many model requests in this sitting
+  pnpm eval --intents 20    run at most this many intents in this sitting
   pnpm eval --rpm 15        model requests per minute (default 14)
   pnpm eval --verbose       print every message
 
-A run is saved after every intent. If it stops, the same command finishes it.`;
+A run is saved after every intent. If it stops, the same command finishes it. An intent
+starts only if ${REQUESTS_PER_INTENT} requests are left, and one that would need more is not counted.`;
 
 const { values: args } = parseArgs({
   // pnpm passes a "--" along.
@@ -33,6 +37,8 @@ const { values: args } = parseArgs({
     all: { type: 'boolean', default: false },
     chats: { type: 'boolean', default: false },
     bonus: { type: 'boolean', default: false },
+    'max-requests': { type: 'string' },
+    intents: { type: 'string' },
     ids: { type: 'string' },
     report: { type: 'boolean', default: false },
     fresh: { type: 'boolean', default: false },
@@ -59,6 +65,17 @@ const config = readConfig();
 // One fixed model, so the numbers mean something. The web app may fall back to others.
 const [gemini] = geminiModels(config.GOOGLE_GENERATIVE_AI_API_KEY, config.LLM_MODEL);
 if (!gemini) throw new Error('LLM_MODEL is empty');
+
+function readLimit(name: string, value: string | undefined): number {
+  if (value === undefined) return Infinity;
+  const limit = Number(value);
+  if (Number.isInteger(limit) && limit > 0) return limit;
+  console.error(`--${name} must be a whole number above 0`);
+  process.exit(1);
+}
+const budget = createBudget(readLimit('max-requests', args['max-requests']));
+const maxIntents = readLimit('intents', args.intents);
+const used = () => `Model requests in this sitting: ${budget.used()}.`;
 
 const meter: Measured = { waitedMs: 0, retries: {} };
 async function sleep(ms: number): Promise<void> {
@@ -90,7 +107,7 @@ const intents = loadIntents().filter(({ id }) => !wanted || wanted.includes(id))
 
 const api = await startApi();
 const createModel = () =>
-  withRetry([limited(gemini, Number(args.rpm))], {
+  withRetry([counted(limited(gemini, Number(args.rpm)), budget)], {
     maxWaitMs: 180_000,
     silenceMs: 15_000,
     sleep,
@@ -103,6 +120,8 @@ if (args.chats || args.bonus) {
   const failures = await runChats(api.url, createModel(), args.bonus ? BONUS_CHATS : CHATS);
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} checks failed.`);
   if (meter.retries[DAILY_QUOTA]) console.log(`Not a fair run: ${DAILY_QUOTA}.`);
+  if (budget.refused()) console.log('Not a fair run: the --max-requests limit was reached.');
+  console.log(used());
   await api.close();
   process.exit(failures === 0 ? 0 : 1);
 }
@@ -145,21 +164,30 @@ if (unfinished.resumed) {
   console.log(`Finishing the run from ${run.started}: ${run.results.length} intents are done.`);
 }
 console.log();
-const stoppedAt = await runIntents({
+const stopped = await runIntents({
   apiUrl: api.url,
   createModel,
   meter,
   unfinished,
   intents,
   onResult: printResult,
+  budget,
+  maxIntents,
 });
 await api.close();
-if (stoppedAt) {
-  console.log(`\nStopped at intent ${stoppedAt.id}: ${DAILY_QUOTA}.`);
+console.log(`\n${used()}`);
+if (stopped) {
+  const why = {
+    'daily quota': DAILY_QUOTA,
+    'request limit': `the limit of ${budget.max} model requests`,
+    'intent limit': `the limit of ${maxIntents} intents`,
+  }[stopped.reason];
+  const when = stopped.reason === 'daily quota' ? ' after about 13:30 IST' : '';
+  console.log(`Stopped before intent ${stopped.intent.id}: ${why}.`);
   console.log(
-    `${run.results.length} of ${intents.length} intents are saved. To finish, run the same command${args.fresh ? ' without --fresh' : ''} after about 13:30 IST.`,
+    `${run.results.length} of ${intents.length} intents are saved. To finish, run the same command${args.fresh ? ' without --fresh' : ''}${when}.`,
   );
-  process.exit(1);
+  process.exit(stopped.reason === 'daily quota' ? 1 : 0);
 }
 
 const summary = summarise(run, gemini.modelId, PROMPT_VERSION);
