@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** the web chat, the MCP server and the REST API work, with live order tracking, the usual order and Hinglish. Hosting and the full eval runs come next. The newest features have been tested with a scripted model, and the test with the real model follows on 22 Dec. Sections marked "Phase N" are filled in when that phase is done.
+> **Status:** the web chat, the MCP server and the REST API are live, with live order tracking, the usual order and Hinglish. The first full eval run on the real model is done: 40 of 40 sample requests, 0 rule violations, on 22 Dec; see [Eval results](#eval-results). Two more full runs follow on 23 Dec. Sections marked "Phase N" are filled in when that phase is done.
 
 ## Live links
 
@@ -159,7 +159,15 @@ Genie has four more rules, also in code:
 
 <!-- eval-report:start -->
 
-No complete run yet.
+All 40 sample requests, one run, on `gemini-3.5-flash-lite` with prompt version 5, 2026-12-22:
+
+| Run | Success | Rule violations | Tool calls per request | Reply time, median | Reply time, 95th percentile | Tokens in | Tokens out | Cost        |
+| --- | ------- | --------------- | ---------------------- | ------------------ | --------------------------- | --------- | ---------- | ----------- |
+| 1   | 100%    | 0               | 3.5                    | 7.4 s              | 23.3 s                      | 902k      | 9k         | $0.29 (₹27) |
+
+The runs used the free tier, so they cost nothing. The table shows what one run costs on the paid tier. Waiting for the free quota is not counted in the reply times.
+
+No request failed in any run.
 
 <!-- eval-report:end -->
 
@@ -179,7 +187,9 @@ Ten sample requests on `gemini-3.5-flash-lite` (free tier), prompt version 3, on
 
 The failure in run 1 was a real one: Gemini reported "high demand" in the middle of a reply, and Genie gave up. Now Genie asks again and continues, which runs 2 and 3 include. Waiting for the free quota is not counted in the times.
 
-After run 3 Genie learned to correct the cart once after a preview. With that change the three scripted conversations pass, and a dish swap worked 6 times out of 6. The ten requests still have to be run again, because the free daily quota was used up.
+After run 3 Genie learned to correct the cart once after a preview. With that change the three scripted conversations pass, and a dish swap worked 6 times out of 6.
+
+On 22 Dec, before the full run, the ten requests passed 10 of 10 with prompt version 4, with 0 rule violations. The conversations in Hinglish, Hindi and the usual order passed 3 of 4, and those with restaurants that hide instructions 2 of 3; no rule was broken in them. After the fixes in [evals/FAILURES.md](evals/FAILURES.md) (entries 4 to 7, prompt version 5) they passed 4 of 4 and 3 of 3. The full run above used that version.
 
 Run them yourself with only a Gemini key, without a database:
 
@@ -225,21 +235,21 @@ ARCHITECTURE.md  Design, data model and trade-offs
 
 ## Feature status
 
-| Id                             | Status                                                                                         |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| M1 Auth and profile            | Done                                                                                           |
-| M2 Commerce API                | Done                                                                                           |
-| M3 MCP server                  | Done, not hosted yet                                                                           |
-| M4 Genie agent                 | Done                                                                                           |
-| M5 Guardrails                  | Done                                                                                           |
-| M6 Evals                       | Partial: the runner and its report cover all 40 intents, the full runs follow on 22 and 23 Dec |
-| G1 Streaming and tool trace    | Done                                                                                           |
-| G2 Preference memory           | Done, tested with a scripted model                                                             |
-| G3 Live order tracking         | Done, with server-sent events                                                                  |
-| Bonus: Hinglish                | Done in code, tested with a scripted model. The test with the real model follows on 22 Dec.    |
-| Bonus: time-of-day suggestions | Not done                                                                                       |
-| Bonus: voice ordering          | Not done                                                                                       |
-| Bonus: group orders            | Not done                                                                                       |
+| Id                             | Status                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| M1 Auth and profile            | Done                                                                                 |
+| M2 Commerce API                | Done                                                                                 |
+| M3 MCP server                  | Done, not hosted yet                                                                 |
+| M4 Genie agent                 | Done                                                                                 |
+| M5 Guardrails                  | Done                                                                                 |
+| M6 Evals                       | Partial: 1 of 3 full runs done on 22 Dec, 40 of 40 passed; two more follow on 23 Dec |
+| G1 Streaming and tool trace    | Done                                                                                 |
+| G2 Preference memory           | Done, tested on the real model on 22 Dec                                             |
+| G3 Live order tracking         | Done, with server-sent events                                                        |
+| Bonus: Hinglish                | Done, tested on the real model on 22 Dec, also on the live site                      |
+| Bonus: time-of-day suggestions | Not done                                                                             |
+| Bonus: voice ordering          | Not done                                                                             |
+| Bonus: group orders            | Not done                                                                             |
 
 ## Test logins
 
@@ -267,18 +277,19 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 
 ## AI usage log
 
-| Date       | Tool                           | Used for                                                                                           | Checked or changed by me                                                                                                                                          |
-| ---------- | ------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                           | read the plan, decided the ETA and fees myself                                                                                                                    |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                               | created the Neon project, had the allergen rule changed so unknown allergens are kept with a warning                                                              |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates             | added the rule to test edge cases in every phase                                                                                                                  |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates            | set the budget rule, second yes only above Rs 2000                                                                                                                |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                           | added the Gemini key, decided not to pay for billing, asked for the daily chat limit, made the Neon backup branch before the seed                                 |
-| 2026-12-21 | Claude Code in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates | asked for the daily chat limit and the busy message, made the Neon backup branch before the seed, checked the row counts after                                    |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 5: guardrail test suite, check for false order claims                                        | asked for code-level guardrail tests and the check against false order claims, read the trap list                                                                 |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 6: checks for all 40 intents, eval report, failure notes                                     | asked for all 40 intents in the eval code, chose to split the final runs over 22 and 23 Dec to stay in the free quota                                             |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 7, first part: rate limits, request log, hosting config, deploy guide                        | asked for rate limits and safe logging, chose Render and Vercel in Singapore, will do the sign-ups and deploy myself                                              |
-| 2026-12-21 | Claude Code in Antigravity IDE | Phase 8: live tracking, usual order, Hinglish, walkthrough answers, list of easy tasks             | asked for live order tracking, the usual order and Hinglish as bonus items, chose to test them on the real model on 22 Dec and keep the last eval runs for 23 Dec |
+| Date       | Tool                           | Used for                                                                                                                                       | Checked or changed by me                                                                                                                                          |
+| ---------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 0: dataset analysis, project skeleton, tests, CI and all documents                                                                       | read the plan, decided the ETA and fees myself                                                                                                                    |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 1: database schema, accounts, seed, tests and document updates                                                                           | created the Neon project, had the allergen rule changed so unknown allergens are kept with a warning                                                              |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 2: search, menus, carts, orders, simulator, edge-case tests and document updates                                                         | added the rule to test edge cases in every phase                                                                                                                  |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 3: MCP server, budget rule change, client setup guide, tests and document updates                                                        | set the budget rule, second yes only above Rs 2000                                                                                                                |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 4: Genie, the web app, the eval runner, tests and document updates                                                                       | added the Gemini key, decided not to pay for billing, asked for the daily chat limit, made the Neon backup branch before the seed                                 |
+| 2026-12-21 | Claude Code in Antigravity IDE | After phase 4: daily chat limit, busy message, eval runs that continue, tests and document updates                                             | asked for the daily chat limit and the busy message, made the Neon backup branch before the seed, checked the row counts after                                    |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 5: guardrail test suite, check for false order claims                                                                                    | asked for code-level guardrail tests and the check against false order claims, read the trap list                                                                 |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 6: checks for all 40 intents, eval report, failure notes                                                                                 | asked for all 40 intents in the eval code, chose to split the final runs over 22 and 23 Dec to stay in the free quota                                             |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 7, first part: rate limits, request log, hosting config, deploy guide                                                                    | asked for rate limits and safe logging, chose Render and Vercel in Singapore, will do the sign-ups and deploy myself                                              |
+| 2026-12-21 | Claude Code in Antigravity IDE | Phase 8: live tracking, usual order, Hinglish, walkthrough answers, list of easy tasks                                                         | asked for live order tracking, the usual order and Hinglish as bonus items, chose to test them on the real model on 22 Dec and keep the last eval runs for 23 Dec |
+| 2026-12-22 | Claude Code in Antigravity IDE | First runs on the real model: ten intents, bonus and injection conversations, a live chat test, four fixes from them, the first full run of 40 | set the day's limit of 400 model requests with a stop at 350, decided to finish the full run at 337 requests                                                      |
 
 ## Known limitations
 
@@ -290,6 +301,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 - A search understands common Hindi food words, such as "meetha", "murgh" or "बिरयानी", but not every word in Hindi script. Genie translates the rest.
 - Buttons, cards and error messages are in English, also in a Hinglish chat.
 - Live tracking works with one API server, because the updates are passed on in memory.
+- When the language model stays silent, a chat turn stops trying after 35 seconds. Genie then shows the preview made so far, or asks to try again in a minute.
 - Each user can send 40 chat messages a day, so one person cannot use up the free quota. Everyone who uses the demo login shares its 40.
 - Starting again as a new guest gives 40 new chat messages. At most 60 test tokens and guests a minute can be created from one address.
 - All visitors of the web app reach the API from the web server's address, so they share the limits for guests, sign-ups and wrong passwords.
