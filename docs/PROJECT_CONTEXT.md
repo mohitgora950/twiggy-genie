@@ -181,7 +181,7 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 - **Database:** the production branch holds test users and orders from local checks. The owner moves local work to a Neon `dev` branch (step 5 of DEPLOY.md). The owner runs `pnpm cleanup` on the main branch once, after the last eval run on 23 Dec; the steps are in [EASY_TASKS.md](EASY_TASKS.md#clean-up-the-test-users). Nothing is deleted before that.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
 - **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
-- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). Tasks 8 and 9 change `apps/web/lib`, so they wait until the final eval runs are over.
+- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). Tasks 8 and 9 change `apps/web/lib`, so they wait until the final eval runs are over.
 
 ## 12. Decisions
 
