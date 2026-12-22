@@ -6,11 +6,11 @@ Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server t
 
 ## Live links
 
-| What         | Link    |
-| ------------ | ------- |
-| Web app      | Phase 7 |
-| API          | Phase 7 |
-| MCP endpoint | Phase 7 |
+| What         | Link                                     |
+| ------------ | ---------------------------------------- |
+| Web app      | https://twiggy-genie-lyart.vercel.app    |
+| API          | https://twiggy-api-fv2i.onrender.com     |
+| MCP endpoint | https://twiggy-api-fv2i.onrender.com/mcp |
 
 ## Screenshot
 
