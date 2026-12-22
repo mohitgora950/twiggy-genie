@@ -337,16 +337,17 @@ It skips a meal that is blocked by an allergy or the diet of today, whose restau
 
 Gemini's free tier is often busy, and it can also stop in the middle of a sentence. `apps/web/lib/model.ts` handles this for each model call:
 
-| Failure                                            | What happens                                                                 |
-| -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Rate limit, overload, silence or an empty reply    | The next model in `LLM_MODEL` is tried at once, then again after a wait      |
-| The daily quota is used up                         | No waiting for that model, because it will not come back today               |
-| It stops in the middle of a sentence               | Genie asks again and continues below the unfinished text                     |
-| It stops after calling a tool                      | The tool result is kept and Genie goes on. The tool never runs twice.        |
-| It dies after a preview or an order                | Our code writes the preview, the order or the second question                |
-| Every model stays busy for 20 seconds              | A clear message and a "Try again" button that does not repeat finished tools |
-| It calls an unknown tool or sends broken arguments | The error goes back to the model, which corrects itself                      |
-| It keeps calling tools                             | It must write a reply after 8 steps                                          |
+| Failure                                            | What happens                                                                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Rate limit, overload, silence or an empty reply    | The next model in `LLM_MODEL` is tried at once, then again after a wait                                                     |
+| The daily quota is used up                         | No waiting for that model, because it will not come back today                                                              |
+| It stops in the middle of a sentence               | Genie asks again and continues below the unfinished text                                                                    |
+| It stops after calling a tool                      | The tool result is kept and Genie goes on. The tool never runs twice.                                                       |
+| It dies after a preview or an order                | Our code writes the preview, the order or the second question                                                               |
+| Every model stays busy for 20 seconds              | A clear message and a "Try again" button that does not repeat finished tools                                                |
+| A chat turn reaches 35 seconds                     | No new try starts, so the platform's 60 second limit never cuts the reply. Our code writes the preview, or the busy message |
+| It calls an unknown tool or sends broken arguments | The error goes back to the model, which corrects itself                                                                     |
+| It keeps calling tools                             | It must write a reply after 8 steps                                                                                         |
 
 When every model stays busy or hits its limit per minute, the user reads "Genie is busy, try again in a minute." When every model has used its daily quota, it says "Genie has reached today's limit, please try again tomorrow afternoon." The provider's own error goes only to the server log.
 
