@@ -1,14 +1,14 @@
 # Easy tasks for 23 to 27 December
 
-Twelve small, real improvements, the most useful first. Nothing here is needed for the project to work. Tasks 4, 5 and 7 to 11 were tried out once on 21 December, with tests and a build, and then removed again, so the steps are known to work.
+First the two final eval runs and the clean-up of the test users on 23 December. Then twelve small, real improvements, the most useful first. Nothing in them is needed for the project to work. Tasks 4, 5 and 7 to 11 were tried out once on 21 December, with tests and a build, and then removed again, so the steps are known to work.
 
-| Day    | Tasks                                  |
-| ------ | -------------------------------------- |
-| 23 Dec | 1, 2 and 3, on the live site           |
-| 24 Dec | 4 and 5                                |
-| 25 Dec | 6 and 7                                |
-| 26 Dec | 8, 9, 10 and 11                        |
-| 27 Dec | 12, the final check and the submission |
+| Day    | Tasks                                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| 23 Dec | [The final eval runs](#the-final-eval-runs-on-23-december), then [the clean-up](#clean-up-the-test-users), then 1, 2 and 3 |
+| 24 Dec | 4 and 5                                                                                                                    |
+| 25 Dec | 6 and 7                                                                                                                    |
+| 26 Dec | 8, 9, 10 and 11                                                                                                            |
+| 27 Dec | 12, the final check and the submission                                                                                     |
 
 ## Before you start
 
@@ -35,6 +35,131 @@ Twelve small, real improvements, the most useful first. Nothing here is needed f
 7. Add a line to the AI usage log in the README if an AI tool helped you.
 
 If something breaks and you do not know why, `git restore .` takes back every change that is not committed.
+
+---
+
+## The final eval runs on 23 December
+
+Two runs of all 40 intents, after 13:30 IST, when the free Gemini requests of the day come back. Together with the run of 22 December they make the three runs in the README.
+
+**Rules**
+
+- **No code change before both runs are saved.** The report only counts runs of the same code. The folders that count are `apps/api/src`, `apps/api/drizzle`, `apps/web/lib`, `evals/src` and `data`. Changes to the README and other documents are fine.
+- **Stay under 470 requests in the day.** Gemini allows 500 a day for `gemini-3.5-flash-lite`. The evals use only this model. The web chat uses it too, and switches to `gemini-3.1-flash-lite` when it is used up, so judges can still chat.
+- **The evals do not touch Neon.** They start their own database inside the process. Only the Gemini key from `.env` is used.
+
+**Steps**
+
+1. Open Git Bash in the project folder and get the newest version:
+
+   ```bash
+   git pull
+   git status
+   ```
+
+   `git status` must say "nothing to commit, working tree clean".
+
+2. Check that no code changed since the run of 22 December. This must print `not yet known`, the commit that run used. (If the commit was never filled in here, skip this step. `pnpm eval --report` in step 5 shows it anyway.)
+
+   ```bash
+   git log -1 --format=%h -- apps/api/src apps/api/drizzle apps/web/lib evals/src data
+   ```
+
+   If it prints another commit, the run of 22 December no longer counts. Do the two runs anyway; the README will then show two runs instead of three.
+
+3. Start the first run. It takes about 25 minutes:
+
+   ```bash
+   pnpm eval --all --max-requests 240
+   ```
+
+   At the end it prints two lines like these. Write both down:
+
+   ```text
+   Model requests in this sitting: 214.
+   Saved as evals/results/2026-12-23T08-41-07-512Z.json. Commit it with: git add -f evals/results/2026-12-23T08-41-07-512Z.json
+   ```
+
+4. Start the second run with the same command:
+
+   ```bash
+   pnpm eval --all --max-requests 230
+   ```
+
+   Write down its two lines too.
+
+**If a run stops early**
+
+| What it says at the end                                             | What to do                                                                                                                                                                  |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stopped before intent 37: the limit of 240 model requests.`        | Every finished intent is saved. Run the same command again with what is left of 470 for the day, for example `pnpm eval --all --max-requests 20`. It goes on at intent 37.  |
+| `Stopped before intent 37: daily quota.`                            | The free requests are used up. Run the same command on 24 Dec after 13:30 IST. Change no code until then.                                                                   |
+| `The run from ... is not finished, and the code has changed since.` | A code file changed. Undo it with `git restore .` or go back to the commit from step 2, then run again. Do not add `--fresh` unless you want to throw the started run away. |
+| `TOO_MANY_REQUESTS` or "high demand"                                | Nothing to do. The run waits and asks again by itself.                                                                                                                      |
+
+**Put the numbers into the README**
+
+5. Write the table:
+
+   ```bash
+   pnpm eval --report
+   ```
+
+   It replaces the part of `README.md` between `<!-- eval-report:start -->` and `<!-- eval-report:end -->`, and prints the same table. The first line must say "3 runs". Do not change the table by hand.
+
+6. Change these lines by hand, with the numbers from the table:
+   - `README.md`, the status line at the top: "The full eval runs are done: 3 runs of all 40 requests, see Eval results."
+   - `README.md`, feature status: change the M6 row to "Done: 3 runs of all 40 intents, see Eval results".
+   - `evals/FAILURES.md`, under "Full runs": one line for each failure in the table, with the intent number and what went wrong. "Cause: not known yet" is fine.
+   - `docs/PROJECT_CONTEXT.md`, the status table: M6 done, with the date.
+
+7. Check and commit. Put in the two file names from steps 3 and 4:
+
+   ```bash
+   pnpm format
+   pnpm lint
+   git add -f evals/results/FIRST-FILE.json evals/results/SECOND-FILE.json
+   git add README.md evals/FAILURES.md docs/PROJECT_CONTEXT.md
+   git status
+   git commit -m "docs(evals): add the two final runs of 23 Dec"
+   git push
+   ```
+
+   `git status` must list only these files. `.env` must never be in it.
+
+8. Open https://github.com/mohitgora950/twiggy-genie/actions and wait until the newest run is green. Render deploys only after that. Then open https://twiggy-api-fv2i.onrender.com/health; `version` must be the first 7 letters of your commit (`git log -1 --format=%h`).
+
+## Clean up the test users
+
+Every test token and every guest chat on the live site makes a user in the live database. This removes them, with their carts and orders, once the evals are done. Users with a password, like the demo user, always stay.
+
+1. In the Neon console, open the project, then **Branches**, then **Create branch**. Name it `backup-before-cleanup`, take the main branch as the parent, and keep the current data. This is your undo.
+2. Since step 5 of [DEPLOY.md](../DEPLOY.md), your `.env` points at the `dev` branch. For this one command you need the main branch: in Neon, open **Connect**, choose the main branch, and copy the connection string.
+3. Paste it into Git Bash without it showing on screen or staying in the history. Type the first line, press Enter, paste, press Enter:
+
+   ```bash
+   read -rs DATABASE_URL
+   export DATABASE_URL
+   ```
+
+4. List the test users made before a time you choose. Take a time before the judges start, for example the evening of 23 Dec. Users made later stay:
+
+   ```bash
+   pnpm cleanup --before 2026-12-23T20:00+05:30
+   ```
+
+   It prints one line per user and ends with "Nothing was deleted." Check that the number looks right. On the morning of 22 Dec it was 10 users with 6 orders, and every test token or guest chat since then adds one.
+
+5. Delete them:
+
+   ```bash
+   pnpm cleanup --before 2026-12-23T20:00+05:30 --yes
+   ```
+
+6. Run step 4 again. It must say "0 test users".
+7. Close Git Bash, so that the main branch's connection string is gone. Then open the live site, log in as `demo@twiggy.test` with `twiggy-demo`, and check that the chat still works.
+
+If something went wrong, the branch from step 1 has every row as it was.
 
 ---
 
@@ -90,9 +215,11 @@ If something breaks and you do not know why, `git restore .` takes back every ch
 - **Why:** the MCP server is worth 20 points, and the judges connect to the live one.
 - **Files:** `docs/MCP_CLIENT_SETUP.md`, `docs/images/`
 
+The page already uses the live URL. On 22 Dec the token, `tools/list` and a search with MCP Inspector worked against it, but no order was placed and Claude Desktop was not tried.
+
 **Steps**
 
-1. Replace every `http://localhost:4000` in `docs/MCP_CLIENT_SETUP.md` with your live API URL. Keep one sentence that says: "On your own computer, use `http://localhost:4000` instead."
+1. If you have Claude Desktop, follow part 3 of the page and place one order through it.
 2. Follow the page yourself, step by step, with MCP Inspector. Copy each command exactly as it is written.
 3. Take a screenshot when the order is placed. Make sure that no token is visible in it.
 4. Save it as `docs/images/mcp-live-order.png`, and show it at the end of the MCP Inspector part:
@@ -103,7 +230,7 @@ If something breaks and you do not know why, `git restore .` takes back every ch
 
 **Test:** you see 8 tools, and `track_order` shows your order.
 
-**Commit:** `docs: use the live server in the MCP guide`
+**Commit:** `docs: show an order on the live server in the MCP guide`
 
 ## 4. Ideas that fit the time of day
 
