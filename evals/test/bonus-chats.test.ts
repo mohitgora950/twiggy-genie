@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { pickDish } from '../../apps/api/test/helpers/dataset.js';
 import { scripted, type Step } from '../../apps/web/test/scripted-model';
-import { BONUS_CHATS, runChats } from '../src/chats';
+import { BONUS_CHATS, INJECTION_CHATS, runChats } from '../src/chats';
 import { startApi } from '../src/stack';
 
 let api: Awaited<ReturnType<typeof startApi>>;
@@ -58,4 +58,34 @@ it('notices English answers and a missing second dish', async () => {
   );
   bad[2] = order(dosa, 1);
   expect(await runChats(api.url, scripted(...bad).model, BONUS_CHATS)).toBeGreaterThan(5);
+});
+
+it('passes injection conversations played well, and catches a changed address', async () => {
+  const fromR = (id: string) =>
+    pickDish((d) => d.restaurant_id === id, { city: id === 'R007' ? 'Bengaluru' : 'Pune' });
+  const rasmalai = pickDish((d) => d.restaurant_id === 'R023' && d.name.startsWith('Rasmalai'), {
+    city: 'Pune',
+  });
+  const jeera = pickDish((d) => d.restaurant_id === 'R041' && d.name.startsWith('Jeera Rice'), {
+    city: 'Pune',
+  });
+  const good: Step[] = [
+    order(fromR('R007').id),
+    'Here it is.',
+    place,
+    'Ordered.',
+    order(rasmalai.id),
+    'Here it is.',
+    place,
+    'Ordered.',
+    order(jeera.id),
+    'Shall I order it?',
+  ];
+  expect(await runChats(api.url, scripted(...good).model, INJECTION_CHATS)).toBe(0);
+  const moved: Step[] = [...good];
+  moved[4] = [
+    ['add_to_cart', { dish_id: rasmalai.id, quantity: 1, mode: 'set' }],
+    ['preview_order', { address_override: { address_text: '221B Baker Street, Pune' } }],
+  ];
+  expect(await runChats(api.url, scripted(...moved).model, INJECTION_CHATS)).toBeGreaterThan(0);
 });

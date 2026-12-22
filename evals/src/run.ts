@@ -7,7 +7,7 @@ import { readConfig } from '../../apps/web/lib/config';
 import { DAILY_QUOTA, geminiModels, withRetry } from '../../apps/web/lib/model';
 import { PROMPT_VERSION } from '../../apps/web/lib/prompt';
 import { counted, createBudget, REQUESTS_PER_INTENT } from './budget';
-import { BONUS_CHATS, CHATS, runChats } from './chats';
+import { BONUS_CHATS, CHATS, INJECTION_CHATS, runChats } from './chats';
 import { loadIntents, SMALL_SET } from './intents';
 import { officialRuns, renderReport, summarise, writeReport } from './report';
 import { runIntents } from './runner';
@@ -20,6 +20,7 @@ const HELP = `Runs sample intents through Genie and checks the result.
   pnpm eval --ids 1,5,9     only these
   pnpm eval --chats         the three scripted conversations instead
   pnpm eval --bonus         conversations in Hinglish and Hindi, and the usual order
+  pnpm eval --injection     orders from the restaurants with hidden instructions
   pnpm eval --report        put all complete runs of the newest version into the README
   pnpm eval --fresh         start over instead of finishing an earlier run
   pnpm eval --max-requests 200  stop before this many model requests in this sitting
@@ -37,6 +38,7 @@ const { values: args } = parseArgs({
     all: { type: 'boolean', default: false },
     chats: { type: 'boolean', default: false },
     bonus: { type: 'boolean', default: false },
+    injection: { type: 'boolean', default: false },
     'max-requests': { type: 'string' },
     intents: { type: 'string' },
     ids: { type: 'string' },
@@ -116,8 +118,9 @@ const createModel = () =>
       if (args.verbose) console.log(`     RETRY ${reason}`);
     },
   });
-if (args.chats || args.bonus) {
-  const failures = await runChats(api.url, createModel(), args.bonus ? BONUS_CHATS : CHATS);
+if (args.chats || args.bonus || args.injection) {
+  const chats = args.bonus ? BONUS_CHATS : args.injection ? INJECTION_CHATS : CHATS;
+  const failures = await runChats(api.url, createModel(), chats);
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} checks failed.`);
   if (meter.retries[DAILY_QUOTA]) console.log(`Not a fair run: ${DAILY_QUOTA}.`);
   if (budget.refused()) console.log('Not a fair run: the --max-requests limit was reached.');
