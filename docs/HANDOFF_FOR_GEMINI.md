@@ -26,6 +26,7 @@ You are an AI assistant, for example Gemini, and you take over this project. Thi
 16. [Recipes for common changes](#16-recipes-for-common-changes)
 17. [Known limitations](#17-known-limitations)
 18. [When something goes wrong](#18-when-something-goes-wrong)
+19. [Diary: what was done, day by day](#19-diary-what-was-done-day-by-day)
 
 ---
 
@@ -172,6 +173,8 @@ The total is capped at 100.
 
 ### Done, but only on the branch `feature/bonus-medium-tasks`
 
+The branch is pushed and its checks on GitHub are green. It is **not merged**, so nothing of it is live. How it was tested, and what was found, is in the [diary](#19-diary-what-was-done-day-by-day).
+
 | Task in EASY_TASKS.md        | Tested with                                                                   |
 | ---------------------------- | ----------------------------------------------------------------------------- |
 | 4 Ideas for the time of day  | Tests, a browser, and 7 of the 9 ideas on the real model                      |
@@ -182,7 +185,7 @@ The total is capped at 100.
 | 10 Picture for a shared link | A browser. Not tried in WhatsApp, because that needs the live site.           |
 | 11 Page titles               | A browser                                                                     |
 
-After these changes, ten sample requests on the real model passed 10 of 10 with 0 rule violations. This was a check, not an official run, so it is not in the README.
+After these changes, ten sample requests on the real model passed 10 of 10 with 0 rule violations, with 55 requests. This was a check, not an official run, so it is not in the README.
 
 ### Left to do
 
@@ -701,6 +704,80 @@ Change `apps/web/components/ideas.ts`. Do not name a dish. Try the exact sentenc
 | You do not know why something fails                  | Read the whole error. Make the smallest test that shows it. Do not change three things at once, and do not guess. |
 
 More cases are in [EASY_TASKS.md](EASY_TASKS.md#if-something-goes-wrong) and [DEPLOY.md](../DEPLOY.md#if-something-goes-wrong).
+
+---
+
+## 19. Diary: what was done, day by day
+
+Add a part for every working day, with the newest at the end. Write what was done, what was found, and what was not tested.
+
+### 21 Dec
+
+- **Phases 0 to 6:** the plan, accounts, API, simulator, MCP server, Genie, the web app, the guardrail tests and the eval command.
+- **Phase 7, first part:** limits per minute, a request log without secrets, the settings for Render and Vercel, and the deploy guide.
+- **Phase 8:** live tracking, the usual order, Hinglish and Hindi.
+- **Decided by the owner:** no paid plan for the model, so the three full eval runs are split over 22 and 23 Dec.
+
+### 22 Dec, on `main`
+
+- **Online:** the API on Render and the web app on Vercel.
+- **First tests on the real model:** they led to four fixes, entries 4 to 7 in [FAILURES.md](../evals/FAILURES.md), and to prompt version 5.
+- **Full eval run 1 of 3:** 40 of 40, 0 rule violations, on the code of commit `697870e`.
+- **Documents:** the steps for 23 to 27 Dec and the submission checklist.
+- **Last commit on `main`:** `767549a`, with green checks.
+
+### 22 Dec, on the branch `feature/bonus-medium-tasks`
+
+| Commit    | What it does                                                                  |
+| --------- | ----------------------------------------------------------------------------- |
+| `7397a64` | Runs the checks on GitHub for `feature/...` branches too, not only for `main` |
+| `e7252fa` | Task 4: ideas for the time of day                                             |
+| `2a20ccb` | A search ignores words such as "evening", "late" or "shaam"                   |
+| `6979ccd` | Task 5: speak a message                                                       |
+| `7cae4ef` | Task 7: empty the cart                                                        |
+| `e51aacb` | Task 8: friendly status words                                                 |
+| `86e4424` | Task 9: "haanji" and "jee" are a yes                                          |
+| `54de535` | Task 10: picture for a shared link                                            |
+| `cdfcfad` | Task 11: page titles                                                          |
+| `407ee4f` | How to put the features live, all at once or in parts, and how to go back     |
+| `06971dd` | This guide                                                                    |
+
+**What was found, and what changed**
+
+- **Ideas named dishes that some cities do not sell:** no thali in Bengaluru, no idli in Delhi. Now they name a meal, a taste or a price.
+- **"An evening snack under ₹200" found nothing,** because the search looked for a dish called "evening". Fixed in `domain/query.ts`. On the real model it then went to a preview, and "haanji" placed the order.
+- **Two Hinglish ideas got a question instead of a dish.** They were replaced. "A late snack in 30 minutes" got one too and is still in the list; see [section 17](#17-known-limitations).
+- **The planned code for voice lost words** that the user typed while the browser listened. The new code keeps them.
+- **After emptying the cart, the "Yes, order" button would have stayed.** It is hidden now. The server refused such an order anyway.
+- **On a phone, the word "Speak" squeezed the message box.** Phones now show a microphone picture.
+- **`live-orders` failed once** when 11 test files ran at the same time. Alone, and with fewer at once, it passed every time.
+
+**How it was tested**
+
+- 867 tests, lint, typecheck and build, on the computer and on GitHub.
+- The finished web app in a real browser, also at 360 and 320 pixels width.
+- The merge in a copy of the project, with the README changes of 23 Dec made first: no conflict, both ways give the same files, and undoing the merge brings back exactly the old files.
+- `main` still has the same code fingerprint as eval run 1, `50182aed2886`, so runs 2 and 3 can count together with it.
+
+**Not tested:** a real microphone, the picture in WhatsApp, the live site with these changes, and two ideas on the real model ("A light lunch under ₹300" and "A light dinner for two").
+
+**Model requests on 22 Dec:** 461 of the 470 that the owner allowed for this day.
+
+| Step                                        | Requests | Total |
+| ------------------------------------------- | -------- | ----- |
+| Before the work on the branch               |          | 363   |
+| New features, first test                    | 28       | 391   |
+| Again after the fixes                       | 9        | 400   |
+| Ten sample requests: 10 of 10, 0 violations | 55       | 455   |
+| Two new ideas                               | 6        | 461   |
+
+The first test counted 26. Two were added to be safe, because it was stopped in the middle.
+
+### Next
+
+1. 23 Dec after 13:30 Indian time: eval runs 2 and 3, on `main`.
+2. After they are saved and pushed: merge the branch, with the steps in [EASY_TASKS.md](EASY_TASKS.md#put-the-new-features-live).
+3. Then try the things under "Not tested" on the live site.
 
 ---
 
