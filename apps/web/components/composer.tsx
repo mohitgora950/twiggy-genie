@@ -1,6 +1,10 @@
 'use client';
 
 import { useState, type KeyboardEvent } from 'react';
+import { addSpoken } from './speech';
+import { VoiceButton } from './voice-button';
+
+const MAX_LENGTH = 2000;
 
 interface ComposerProps {
   busy: boolean;
@@ -34,13 +38,16 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
       <textarea
         aria-label="Message to Genie"
         className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none px-3 py-2.5 outline-none"
-        placeholder="Order something, or ask Genie"
+        placeholder="Order, or ask Genie"
         rows={1}
-        maxLength={2000}
+        maxLength={MAX_LENGTH}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
       />
+      {!busy && (
+        <VoiceButton onText={(said) => setText((typed) => addSpoken(typed, said, MAX_LENGTH))} />
+      )}
       {busy ? (
         <button type="button" className="button-quiet" onClick={onStop}>
           Stop
