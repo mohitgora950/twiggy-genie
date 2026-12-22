@@ -117,14 +117,26 @@ export function Chat({ profile }: { profile: Profile }) {
     await send('DELETE', '/api/cart/allergens').catch(() => undefined);
     await loadCart();
   };
+  const clearCart = async () => {
+    await send('DELETE', '/api/cart').catch(() => undefined);
+    await loadCart();
+  };
   const logOut = async () => {
     sessionStorage.clear();
     await send('POST', '/api/auth/logout').catch(() => undefined);
     window.location.assign('/');
   };
 
-  const pending = busy ? null : findPendingOrder(messages);
-  const panel = <CartPanel cart={cart} profile={profile} onForgetAllergens={forgetAllergens} />;
+  // An empty cart cannot be ordered, even if the last reply still shows its preview.
+  const pending = busy || cart?.items.length === 0 ? null : findPendingOrder(messages);
+  const panel = (
+    <CartPanel
+      cart={cart}
+      profile={profile}
+      onClear={busy ? undefined : clearCart}
+      onForgetAllergens={forgetAllergens}
+    />
+  );
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
