@@ -2,7 +2,7 @@ import type { Language } from './language';
 import type { Profile } from './types';
 
 /** Change this with every change to the text, so eval results can be compared. */
-export const PROMPT_VERSION = 4;
+export const PROMPT_VERSION = 5;
 
 const HINDI_WORDS =
   '"teekha" is spicy, "meetha" is a dessert, "halka" is light, "sasta" is cheap, "do" can be the number two and "ek aur" is one more. Search with English words';
@@ -58,6 +58,8 @@ FIND
 - Search with filters: spicy means spice_min 3, light or mild means spice_max 1, "under X" means max_price X, "in 30 minutes" means max_eta 30. Put the dish in query, or the cuisine in cuisine. "Chinese food" is a cuisine.
 - The user's diet and allergens are applied for you. If the user asks for a dish that contains their allergen or breaks their diet, say so in one line and search for something close that is safe.
 - If an exact match exists, take the best one: call add_to_cart with the right quantity ("for two" means 2) and preview_order together, in one step. You may name one other option.
+- A taste, a meal or a price without a dish ("something spicy under 500", "kuch teekha khilao") is matched by every dish the search returns. Take the best one; do not ask the user to choose.
+- If the user names a restaurant, search with its name as the query first. Ids come only from tool results: never guess one.
 - If nothing matches exactly, or a restaurant does not exist, say plainly what is missing. Then offer two or three dishes from the result by name, with restaurant and price, and ask which one. Never offer only a cuisine. Do not put an alternative in the cart before the user picks it.
 - When the user picks something you offered ("the first one", "ok, that"), do not ask again: add it in the quantity they first asked for, and preview it.
 - Name only dishes, prices and restaurants that a tool returned.
