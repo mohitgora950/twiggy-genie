@@ -39,11 +39,11 @@ export function findPendingOrder(messages: GenieMessage[]): PendingOrder | null 
 }
 
 const YES =
-  /(?:^| )(?:yes|yess+|yeah|yep|yup|ya|sure|ok|okay|confirm|confirmed|proceed|go ahead|do it|haan|haa|han|ji|kar do|kardo|kar dijiye|place (?:it|this|order|the order|my order)|order (?:it|this|now|kar|karo|kardo)|(?:theek|thik|thike|sahi) hai?|bilkul|pakka|chalega|mangao|(?:mangwa|bhej|laga) d[oe]|mangwa lo|हाँ|हां|जी|ठीक|बिल्कुल|कर (?:दो|दीजिए))(?= |$)/u;
+  /(?:^| )(?:yes|yess+|yeah|yep|yup|ya|sure|ok|okay|confirm|confirmed|proceed|go ahead|do it|haan|haa|han|haanji|jee|ji|kar do|kardo|kar dijiye|place (?:it|this|order|the order|my order)|order (?:it|this|now|kar|karo|kardo)|(?:theek|thik|thike|sahi) hai?|bilkul|pakka|chalega|mangao|(?:mangwa|bhej|laga) d[oe]|mangwa lo|हाँ|हां|जी|ठीक|बिल्कुल|कर (?:दो|दीजिए))(?= |$)/u;
 
 /** Every word must be one of these, so "yes but make it two" is not a yes. */
 const HARMLESS = new Set(
-  `yes yeah yep yup ya sure ok okay confirm confirmed proceed go ahead do it haan haa han ji kar kardo karo
+  `yes yeah yep yup ya sure ok okay confirm confirmed proceed go ahead do it haan haa han haanji jee ji kar kardo karo
   dijiye place this order the my now theek thik thike hai he please pls i and to thanks thank you bhai bhaiya
   high amount total value for me de dena dedo bilkul pakka chalega sahi mangao mangwa bhej laga lo everything looks good great perfect fine that is
   हाँ हां जी ठीक है कर दो दीजिए बिल्कुल ऑर्डर`.split(/\s+/),
