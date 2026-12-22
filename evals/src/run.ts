@@ -202,3 +202,6 @@ writeFileSync(
   JSON.stringify({ summary, results: run.results }, null, 2),
 );
 unfinished.finish();
+console.log(
+  `Saved as evals/results/${name}.json. Commit it with: git add -f evals/results/${name}.json`,
+);
