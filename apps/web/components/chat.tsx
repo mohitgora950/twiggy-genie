@@ -9,13 +9,13 @@ import { findPendingOrder } from '@/lib/order-gate';
 import { toolCalls, type Cart, type GenieMessage, type Profile, type Usual } from '@/lib/types';
 import { CartPanel } from './cart-panel';
 import { Composer } from './composer';
+import { ideasFor } from './ideas';
 import { Logo } from './logo';
 import { Message } from './message';
 
 const IDEAS = [
   'Something spicy under ₹300 in 30 minutes',
   'Mujhe kuch meetha khana hai',
-  'A light dinner for two',
   'Biryani, but I am allergic to dairy',
 ];
 
@@ -75,7 +75,12 @@ export function Chat({ profile }: { profile: Profile }) {
   useEffect(() => void loadCart(), [loadCart, calls, busy]);
 
   const [usual, setUsual] = useState<Usual | null>(null);
+  const [ideas, setIdeas] = useState(IDEAS);
   const isNew = messages.length === 0;
+  // In the browser only: the server may have built the page at another hour.
+  useEffect(() => {
+    if (isNew) setIdeas([...ideasFor(new Date()), ...IDEAS]);
+  }, [isNew]);
   useEffect(() => {
     if (!isNew) return;
     send<{ usual: Usual | null }>('GET', '/api/orders/usual')
@@ -160,7 +165,7 @@ export function Chat({ profile }: { profile: Profile }) {
                 </button>
               )}
               <ul className="mt-6 flex flex-wrap gap-2">
-                {IDEAS.map((idea) => (
+                {ideas.map((idea) => (
                   <li key={idea}>
                     <button
                       type="button"
