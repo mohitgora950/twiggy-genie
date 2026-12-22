@@ -187,6 +187,19 @@ describe('withRetry', () => {
     expect(calls.length).toBeLessThan(6);
   });
 
+  it('starts no new try after the deadline, also while models stay silent', async () => {
+    const silent = fakeModel('a', ['silence']);
+    const model = withRetry([silent.model], {
+      maxWaitMs: 60_000,
+      silenceMs: 50,
+      deadlineMs: 120,
+      sleep: async () => undefined,
+    });
+    await expect(model.doStream({ prompt: [] })).rejects.toBeInstanceOf(ModelBusyError);
+    // Without the deadline it tries about ten times before the 60 seconds of waiting are used.
+    expect(silent.calls.length).toBeLessThanOrEqual(2);
+  });
+
   it('names a daily quota in the log, and does not wait for it', async () => {
     const reasons: string[] = [];
     const quota = apiError(429, '{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');

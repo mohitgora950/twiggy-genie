@@ -18,6 +18,8 @@ export async function POST(request: Request) {
     const model = withRetry(geminiModels(GOOGLE_GENERATIVE_AI_API_KEY, LLM_MODEL), {
       maxWaitMs: 20_000,
       silenceMs: 6_000,
+      // Well inside maxDuration, so a stalled model still leaves time for our own reply.
+      deadlineMs: 35_000,
       onFailure: (name, reason) => console.warn(`${name}: ${reason}`),
     });
     const stream = await askGenie({

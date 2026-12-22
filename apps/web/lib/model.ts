@@ -26,6 +26,12 @@ export interface RetryOptions {
   maxWaitMs: number;
   /** How long a model may stay silent before we give up on it. */
   silenceMs: number;
+  /**
+   * No new try starts later than this after the first one. Waiting for a silent model does not
+   * count in maxWaitMs, so without it a turn could outlive the server's time limit, and the
+   * text our own code adds at the end would never reach the user.
+   */
+  deadlineMs?: number;
   sleep?: (ms: number) => Promise<unknown>;
   /** Hears about every failed try, for the log. */
   onFailure?: (model: string, reason: string) => void;
@@ -187,10 +193,14 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
   const {
     maxWaitMs,
     silenceMs,
+    deadlineMs = Infinity,
     onFailure,
     sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   } = options;
   let waitLeft = maxWaitMs;
+  const startedAt = Date.now();
+  /** False if a try that started after `ms` could still be silent at the deadline. */
+  const inTime = (ms = 0) => Date.now() - startedAt + ms + silenceMs <= deadlineMs;
 
   /** Reports a failure and says how long to wait. Throws if waiting cannot help. */
   function delayAfter(error: unknown, modelId: string, attempt: number, signal?: AbortSignal) {
@@ -202,7 +212,7 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
   }
 
   async function pause(ms: number, cause: unknown, signal?: AbortSignal): Promise<void> {
-    if (ms > waitLeft) throw new ModelBusyError(cause);
+    if (ms > waitLeft || !inTime(ms)) throw new ModelBusyError(cause);
     waitLeft -= ms;
     await sleep(ms);
     signal?.throwIfAborted();
@@ -216,6 +226,7 @@ export function withRetry(models: LanguageModelV3[], options: RetryOptions): Lan
       let wait = Infinity;
       let lastError: unknown;
       for (const model of models) {
+        if (!inTime()) throw new ModelBusyError(lastError);
         try {
           return await ask(model);
         } catch (error) {
