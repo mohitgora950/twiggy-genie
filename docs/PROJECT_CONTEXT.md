@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 22 Dec 2026, after the first full eval run on the real model. Two more full runs follow on 23 Dec.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 23 Dec 2026, after the three full eval runs on the real model.
 
 ## 1. What this is
 
@@ -21,7 +21,7 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 | 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                      |
 | 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                             |
 | 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                     |
-| 6 Evals (M6)                      | Code done. Full run 1 of 3 on the real model on 22 Dec: 40 of 40, 0 rule violations, code commit `697870e`. Runs 2 and 3 are on 23 Dec.         |
+| 6 Evals (M6)                      | Done: 3 full runs on the real model, 22 and 23 Dec (40 of 40, 0 rule violations each, code commit `697870e`).                                   |
 | 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API. |
 | 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.  |
 

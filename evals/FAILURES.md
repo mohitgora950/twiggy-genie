@@ -2,7 +2,7 @@
 
 What went wrong in real eval runs, why, and what we changed. A failure stays in this list after it is fixed.
 
-> **Status:** entries 1 to 3 come from early runs of ten or fewer requests on 21 Dec 2026, and entries 4 to 7 from the runs and a live chat on 22 Dec. The first full run of all 40 requests was on 22 Dec; two more follow on 23 Dec.
+> **Status:** entries 1 to 3 come from early runs of ten or fewer requests on 21 Dec 2026, and entries 4 to 7 from the runs and a live chat on 22 Dec. All three full runs of all 40 requests are done (22 and 23 Dec): 40 of 40 and 0 rule violations in every run.
 
 ## 1. Genie gave up in the middle of a reply
 
@@ -65,4 +65,5 @@ What went wrong in real eval runs, why, and what we changed. A failure stays in 
 Every request that failed in a full run, the cause, the fix, and the numbers before and after. The table in the [README](../README.md#eval-results) lists the failures of those runs.
 
 - **Run 1, 22 Dec, prompt version 5, code commit `697870e`:** 40 of 40, 0 rule violations. No request failed. The run took two sittings, 201 and 26 model requests, because of the day's request limit. Gemini was overloaded 6 times and silent 3 times; each time the runner asked again.
-- **Runs 2 and 3, 23 Dec:** to be filled in.
+- **Run 2, 23 Dec, prompt version 5, code commit `697870e`:** 40 of 40, 0 rule violations. No request failed. The run took one sitting (229 model requests). Gemini returned status 429 twice and status 503 six times; each time the runner asked again.
+- **Run 3, 23 Dec, prompt version 5, code commit `697870e`:** 40 of 40, 0 rule violations. No request failed. The run took one sitting (219 model requests). Gemini returned status 503 four times; each time the runner asked again.

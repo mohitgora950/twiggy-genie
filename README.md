@@ -2,7 +2,7 @@
 
 Order food by chatting. Twiggy Genie is a food delivery backend, an MCP server that any AI assistant can use, and a web chat agent built on the same tools.
 
-> **Status:** the web chat, the MCP server and the REST API are live, with live order tracking, the usual order and Hinglish. The first full eval run on the real model is done: 40 of 40 sample requests, 0 rule violations, on 22 Dec; see [Eval results](#eval-results). Two more full runs follow on 23 Dec.
+> **Status:** the web chat, the MCP server and the REST API are live, with live order tracking, the usual order and Hinglish. The full eval runs are done: 3 runs of all 40 sample requests, see [Eval results](#eval-results).
 
 ## Live links
 
@@ -161,11 +161,15 @@ Genie has four more rules, also in code:
 
 <!-- eval-report:start -->
 
-All 40 sample requests, one run, on `gemini-3.5-flash-lite` with prompt version 5, 2026-12-22:
+All 40 sample requests, 3 runs, on `gemini-3.5-flash-lite` with prompt version 5, 2026-12-22 to 2026-12-23:
 
-| Run | Success | Rule violations | Tool calls per request | Reply time, median | Reply time, 95th percentile | Tokens in | Tokens out | Cost        |
-| --- | ------- | --------------- | ---------------------- | ------------------ | --------------------------- | --------- | ---------- | ----------- |
-| 1   | 100%    | 0               | 3.5                    | 7.4 s              | 23.3 s                      | 902k      | 9k         | $0.29 (₹27) |
+| Run       | Success | Rule violations | Tool calls per request | Reply time, median | Reply time, 95th percentile | Tokens in    | Tokens out | Cost        |
+| --------- | ------- | --------------- | ---------------------- | ------------------ | --------------------------- | ------------ | ---------- | ----------- |
+| 1         | 100%    | 0               | 3.5                    | 7.4 s              | 23.3 s                      | 902k         | 9k         | $0.29 (₹27) |
+| 2         | 100%    | 0               | 3.5                    | 4.6 s              | 12.0 s                      | 904k         | 9k         | $0.29 (₹27) |
+| 3         | 100%    | 0               | 3.5                    | 4.4 s              | 10.8 s                      | 858k         | 9k         | $0.28 (₹26) |
+| **Mean**  | 100%    | 0               | 3.5                    | 5.5 s              | 15.4 s                      | 888k         | 9k         | $0.29 (₹27) |
+| **Range** | 100%    | 0               | 3.5                    | 4.4 s to 7.4 s     | 10.8 s to 23.3 s            | 858k to 904k | 9k         |             |
 
 The runs used the free tier, so they cost nothing. The table shows what one run costs on the paid tier. Waiting for the free quota is not counted in the reply times.
 
@@ -237,21 +241,21 @@ ARCHITECTURE.md  Design, data model and trade-offs
 
 ## Feature status
 
-| Id                             | Status                                                                               |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| M1 Auth and profile            | Done                                                                                 |
-| M2 Commerce API                | Done                                                                                 |
-| M3 MCP server                  | Done, live, checked with MCP Inspector                                               |
-| M4 Genie agent                 | Done                                                                                 |
-| M5 Guardrails                  | Done                                                                                 |
-| M6 Evals                       | Partial: 1 of 3 full runs done on 22 Dec, 40 of 40 passed; two more follow on 23 Dec |
-| G1 Streaming and tool trace    | Done                                                                                 |
-| G2 Preference memory           | Done, tested on the real model on 22 Dec                                             |
-| G3 Live order tracking         | Done, with server-sent events                                                        |
-| Bonus: Hinglish                | Done, tested on the real model on 22 Dec, also on the live site                      |
-| Bonus: time-of-day suggestions | Not done                                                                             |
-| Bonus: voice ordering          | Not done                                                                             |
-| Bonus: group orders            | Not done                                                                             |
+| Id                             | Status                                                          |
+| ------------------------------ | --------------------------------------------------------------- |
+| M1 Auth and profile            | Done                                                            |
+| M2 Commerce API                | Done                                                            |
+| M3 MCP server                  | Done, live, checked with MCP Inspector                          |
+| M4 Genie agent                 | Done                                                            |
+| M5 Guardrails                  | Done                                                            |
+| M6 Evals                       | Done: 3 runs of all 40 intents, see Eval results                |
+| G1 Streaming and tool trace    | Done                                                            |
+| G2 Preference memory           | Done, tested on the real model on 22 Dec                        |
+| G3 Live order tracking         | Done, with server-sent events                                   |
+| Bonus: Hinglish                | Done, tested on the real model on 22 Dec, also on the live site |
+| Bonus: time-of-day suggestions | Not done                                                        |
+| Bonus: voice ordering          | Not done                                                        |
+| Bonus: group orders            | Not done                                                        |
 
 ## Test logins
 
@@ -292,6 +296,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 7, first part: rate limits, request log, hosting config, deploy guide                                                                    | asked for rate limits and safe logging, chose Render and Vercel in Singapore, will do the sign-ups and deploy myself                                              |
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 8: live tracking, usual order, Hinglish, walkthrough answers, list of easy tasks                                                         | asked for live order tracking, the usual order and Hinglish as bonus items, chose to test them on the real model on 22 Dec and keep the last eval runs for 23 Dec |
 | 2026-12-22 | Claude Code in Antigravity IDE | First runs on the real model: ten intents, bonus and injection conversations, a live chat test, four fixes from them, the first full run of 40 | set the day's limit of 400 model requests with a stop at 350, decided to finish the full run at 337 requests                                                      |
+| 2026-12-23 | Gemini in Antigravity IDE      | ran final eval runs 2 and 3, updated eval report and docs                                                                                      | approved runs 2 and 3 within the 470 request cap and verified 40/40 with 0 violations                                                                             |
 
 ## Known limitations
 
