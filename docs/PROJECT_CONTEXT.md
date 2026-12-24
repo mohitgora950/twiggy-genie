@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 23 Dec 2026, after the three full eval runs on the real model.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 24 Dec 2026, after merging `feature/bonus-medium-tasks` into `main`.
 
 ## 1. What this is
 
@@ -25,7 +25,7 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 | 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API. |
 | 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.  |
 
-M1 to M5, G1 and G3 are done. M6 needs its full runs. Voice, group orders and time-of-day suggestions are not done; two of them are in [EASY_TASKS.md](EASY_TASKS.md).
+M1 to M6, G1, G2, G3, Hinglish, time-of-day suggestions and voice input (speech-to-text; Genie replies in text) are done. Group orders are not done.
 
 ## 3. Files
 
@@ -183,7 +183,8 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 - **Database:** the production branch holds test users and orders from local checks. The owner moves local work to a Neon `dev` branch (step 5 of DEPLOY.md). The owner runs `pnpm cleanup` on the main branch once, after the last eval run on 23 Dec; the steps are in [EASY_TASKS.md](EASY_TASKS.md#clean-up-the-test-users). Nothing is deleted before that.
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
 - **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
-- **23 to 27 Dec:** the owner does the tasks in [EASY_TASKS.md](EASY_TASKS.md). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). Tasks 4, 5 and 7 to 11 are built on the branch `feature/bonus-medium-tasks`, which waits until the final eval runs are over. How to merge it and how to go back is in [EASY_TASKS.md](EASY_TASKS.md#put-the-new-features-live).
+- **24 Dec, done:** `feature/bonus-medium-tasks` (tasks 4, 5 and 7 to 11) merged into `main` after the three full eval runs were saved.
+- **24 to 27 Dec:** the owner does the remaining tasks in [EASY_TASKS.md](EASY_TASKS.md) (including checking the live site, mic input and link preview). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
 
 ## 12. Decisions
 

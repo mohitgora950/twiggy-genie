@@ -222,7 +222,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 833 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
+There are 867 tests. They run on an in-process Postgres (PGlite) with the real migrations, and Genie's tests use a scripted model, so they need no database, no key and no `.env`.
 
 ## Project structure
 
@@ -253,8 +253,8 @@ ARCHITECTURE.md  Design, data model and trade-offs
 | G2 Preference memory           | Done, tested on the real model on 22 Dec                        |
 | G3 Live order tracking         | Done, with server-sent events                                   |
 | Bonus: Hinglish                | Done, tested on the real model on 22 Dec, also on the live site |
-| Bonus: time-of-day suggestions | Not done                                                        |
-| Bonus: voice ordering          | Not done                                                        |
+| Bonus: time-of-day suggestions | Done, tested on the real model on 22 Dec                        |
+| Bonus: voice ordering          | Done (speech-to-text input; Genie replies in text)              |
 | Bonus: group orders            | Not done                                                        |
 
 ## Test logins
@@ -297,6 +297,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-21 | Claude Code in Antigravity IDE | Phase 8: live tracking, usual order, Hinglish, walkthrough answers, list of easy tasks                                                         | asked for live order tracking, the usual order and Hinglish as bonus items, chose to test them on the real model on 22 Dec and keep the last eval runs for 23 Dec |
 | 2026-12-22 | Claude Code in Antigravity IDE | First runs on the real model: ten intents, bonus and injection conversations, a live chat test, four fixes from them, the first full run of 40 | set the day's limit of 400 model requests with a stop at 350, decided to finish the full run at 337 requests                                                      |
 | 2026-12-23 | Gemini in Antigravity IDE      | ran final eval runs 2 and 3, updated eval report and docs                                                                                      | approved runs 2 and 3 within the 470 request cap and verified 40/40 with 0 violations                                                                             |
+| 2026-12-24 | Gemini in Antigravity IDE      | merged feature/bonus-medium-tasks into main and updated docs                                                                                   | approved merging the 7 tested bonus features after the 3 eval runs finished, will verify mic and link preview on live                                             |
 
 ## Known limitations
 
