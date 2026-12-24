@@ -9,13 +9,13 @@ import { findPendingOrder } from '@/lib/order-gate';
 import { toolCalls, type Cart, type GenieMessage, type Profile, type Usual } from '@/lib/types';
 import { CartPanel } from './cart-panel';
 import { Composer } from './composer';
+import { ideasFor } from './ideas';
 import { Logo } from './logo';
 import { Message } from './message';
 
 const IDEAS = [
   'Something spicy under ₹300 in 30 minutes',
   'Mujhe kuch meetha khana hai',
-  'A light dinner for two',
   'Biryani, but I am allergic to dairy',
 ];
 
@@ -75,7 +75,12 @@ export function Chat({ profile }: { profile: Profile }) {
   useEffect(() => void loadCart(), [loadCart, calls, busy]);
 
   const [usual, setUsual] = useState<Usual | null>(null);
+  const [ideas, setIdeas] = useState(IDEAS);
   const isNew = messages.length === 0;
+  // In the browser only: the server may have built the page at another hour.
+  useEffect(() => {
+    if (isNew) setIdeas([...ideasFor(new Date()), ...IDEAS]);
+  }, [isNew]);
   useEffect(() => {
     if (!isNew) return;
     send<{ usual: Usual | null }>('GET', '/api/orders/usual')
@@ -112,14 +117,26 @@ export function Chat({ profile }: { profile: Profile }) {
     await send('DELETE', '/api/cart/allergens').catch(() => undefined);
     await loadCart();
   };
+  const clearCart = async () => {
+    await send('DELETE', '/api/cart').catch(() => undefined);
+    await loadCart();
+  };
   const logOut = async () => {
     sessionStorage.clear();
     await send('POST', '/api/auth/logout').catch(() => undefined);
     window.location.assign('/');
   };
 
-  const pending = busy ? null : findPendingOrder(messages);
-  const panel = <CartPanel cart={cart} profile={profile} onForgetAllergens={forgetAllergens} />;
+  // An empty cart cannot be ordered, even if the last reply still shows its preview.
+  const pending = busy || cart?.items.length === 0 ? null : findPendingOrder(messages);
+  const panel = (
+    <CartPanel
+      cart={cart}
+      profile={profile}
+      onClear={busy ? undefined : clearCart}
+      onForgetAllergens={forgetAllergens}
+    />
+  );
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
@@ -160,7 +177,7 @@ export function Chat({ profile }: { profile: Profile }) {
                 </button>
               )}
               <ul className="mt-6 flex flex-wrap gap-2">
-                {IDEAS.map((idea) => (
+                {ideas.map((idea) => (
                   <li key={idea}>
                     <button
                       type="button"

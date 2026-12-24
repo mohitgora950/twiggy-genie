@@ -7,12 +7,14 @@ import { PriceRows } from './order-cards';
 interface CartPanelProps {
   cart: Cart | null;
   profile: Profile;
+  /** Left out while Genie works, so both never change the cart at the same time. */
+  onClear?: () => void;
   onForgetAllergens: () => void;
 }
 
 const readable = (name: string) => name.replace('_', ' ');
 
-export function CartPanel({ cart, profile, onForgetAllergens }: CartPanelProps) {
+export function CartPanel({ cart, profile, onClear, onForgetAllergens }: CartPanelProps) {
   const fromChat = (cart?.allergens_checked ?? []).filter(
     (name) => !profile.allergens.includes(name),
   );
@@ -44,6 +46,11 @@ export function CartPanel({ cart, profile, onForgetAllergens }: CartPanelProps) 
             ))}
           </ul>
           <PriceRows price={cart} />
+          {onClear && (
+            <button type="button" className="text-sm font-semibold underline" onClick={onClear}>
+              Empty the cart
+            </button>
+          )}
           {cart.budget_exceeded && profile.default_budget !== null && (
             <p className="rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold">
               Above your usual budget of {rupees(profile.default_budget)}.

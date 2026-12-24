@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { AccountForm } from '@/components/account-form';
 import { Logo } from '@/components/logo';
 
+export const metadata = { title: 'Sign up · Twiggy Genie' };
+
 export default function SignupPage() {
   return (
     <main className="mx-auto max-w-xl px-5 py-6">

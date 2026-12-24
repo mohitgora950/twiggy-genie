@@ -158,6 +158,14 @@ describe('the order gate', () => {
     expect((await orders())[0]?.items[0]?.quantity).toBe(2);
   });
 
+  it('orders nothing when the cart was emptied after the preview', async () => {
+    await ask('a dosa', scripted(add(1), preview, 'Shall I?').model);
+    await user.delete('/cart');
+    const { calls } = await ask('yes', scripted(place, 'Your cart is empty.').model);
+    expect(isToolError(calls[0]?.output)).toBe(true);
+    expect(await orders()).toEqual([]);
+  });
+
   it('asks twice above ₹2,000, even if the model claims it did', async () => {
     await ask('ten dosas', scripted(add(10), preview, 'Shall I?').model);
     const cheat: Step = [['place_order', { confirmation_id: 'x', acknowledge_high_value: true }]];

@@ -7,7 +7,7 @@ const HINGLISH = new Set(
   kuch kuchh khana khaana khane khilao khilaao khila khaunga khaungi chahiye chahie chaiye chahta chahti
   hai hain hoon hoga hua gaya gayi raha rahi karo kardo karna karke kar krdo dedo dijiye dena
   mangwao mangwa mangao mangana bhejo bhej lao dikhao batao bolo chalo chalega chalegi rehne ruko
-  haan haa nahi nahin nhi bilkul pakka sahi theek thik accha acha achha zaroor
+  haan haanji haa nahi nahin nhi bilkul pakka sahi theek thik accha acha achha zaroor
   kya kyun kaise kaisa kitna kitne kitni kahan kab kaun kaunsa konsa agar lekin
   aur wala wali wale waala wahi yeh ye woh wo iska uska isme isko
   teekha tikha teekhi tikhi meetha mitha meethi halka thoda thodi zyada jyada kam bahut bohot sasta sasti

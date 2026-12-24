@@ -1,0 +1,1 @@
+Genie finds a spicy dish, shows its full price and waits for a yes.

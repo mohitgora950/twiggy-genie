@@ -246,6 +246,15 @@ describe('words that describe an order', () => {
     expect(found.top).toEqual((await search(profile, { query: english })).top);
   });
 
+  it.each(['evening snack', 'late night snack', 'something for tonight', 'shaam ka nashta'])(
+    'reads "%s" as a time, not as a dish name',
+    async (query) => {
+      const { top, match } = await search({ city: 'Bengaluru' }, { query, max_price: 200 });
+      expect(match).toBe('all');
+      expect(top.length).toBeGreaterThan(0);
+    },
+  );
+
   it('never drops or translates a word that a dish or restaurant is named after', () => {
     for (const name of new Set([...dishes, ...restaurants].map((entry) => entry.name))) {
       const kept = readSearchText(name).words;

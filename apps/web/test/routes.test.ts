@@ -10,7 +10,7 @@ import { POST as login } from '../app/api/auth/login/route';
 import { POST as logout } from '../app/api/auth/logout/route';
 import { POST as signup } from '../app/api/auth/signup/route';
 import { DELETE as clearAllergens } from '../app/api/cart/allergens/route';
-import { GET as cart } from '../app/api/cart/route';
+import { DELETE as emptyCart, GET as cart } from '../app/api/cart/route';
 import { POST as chat } from '../app/api/chat/route';
 import { GET as orderEvents } from '../app/api/orders/[id]/events/route';
 import { PATCH as updateMe } from '../app/api/me/route';
@@ -173,6 +173,7 @@ describe('without a valid login', () => {
   const routes = {
     chat: () => chat(request({ messages: [says('hi')] })),
     cart: () => cart(),
+    'empty cart': () => emptyCart(),
     allergens: () => clearAllergens(),
     me: () => updateMe(request({ name: 'x' })),
     'order events': () => events('any'),
@@ -257,6 +258,21 @@ describe('chat', () => {
     const response = await chat(request({ messages: [says('hi')] }));
     expect(await errorOf(response)).toEqual([500, 'INTERNAL_ERROR']);
   });
+});
+
+it('empties the cart', async () => {
+  await guest();
+  const token = cookies.get(COOKIE)?.value;
+  await callApi(new URL('/', server.url).href, '/cart/items', {
+    method: 'POST',
+    token,
+    body: { dish_id: 'D0001' },
+  });
+  const items = async (response: Response) =>
+    ((await response.json()) as { cart: { items: unknown[] } }).cart.items;
+  expect(await items(await cart())).toHaveLength(1);
+  expect(await items(await emptyCart())).toEqual([]);
+  expect(await items(await cart())).toEqual([]);
 });
 
 it('checks a changed profile', async () => {

@@ -48,6 +48,7 @@ describe('languageOf', () => {
       expect(languageOf([start, next])).toBe('hinglish');
     }
     expect(languageOf(['I want a dosa', 'haan ji'])).toBe('hinglish');
+    expect(languageOf(['I want a dosa', 'haanji'])).toBe('hinglish');
     expect(languageOf([start, 'show me something else please'])).toBe('english');
   });
 });
