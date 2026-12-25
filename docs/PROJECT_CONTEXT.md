@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 24 Dec 2026, after merging `feature/bonus-medium-tasks` into `main`.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 25 Dec 2026, after the final pre-submission self-check audit.
 
 ## 1. What this is
 
@@ -184,7 +184,8 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 - **Quota:** the hosted chat and the evals share the same 500 free requests a day. Run no evals while the judges are testing.
 - **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
 - **24 Dec, done:** `feature/bonus-medium-tasks` (tasks 4, 5 and 7 to 11) merged into `main` after the three full eval runs were saved.
-- **24 to 27 Dec:** the owner does the remaining tasks in [EASY_TASKS.md](EASY_TASKS.md) (including checking the live site, mic input and link preview). The last checks and the form are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
+- **25 Dec, done:** final judge self-check audit run against the repo, live health endpoints (`/health`, `/login`, `/opengraph-image.png`), git history, and markdown links.
+- **25 to 27 Dec:** the owner completes the remaining manual checks in [EASY_TASKS.md](EASY_TASKS.md) (Tasks 2, 3, 6, real mic, WhatsApp preview, incognito/phone check) and submits using [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
 
 ## 12. Decisions
 

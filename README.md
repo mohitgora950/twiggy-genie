@@ -298,6 +298,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-22 | Claude Code in Antigravity IDE | First runs on the real model: ten intents, bonus and injection conversations, a live chat test, four fixes from them, the first full run of 40 | set the day's limit of 400 model requests with a stop at 350, decided to finish the full run at 337 requests                                                      |
 | 2026-12-23 | Gemini in Antigravity IDE      | ran final eval runs 2 and 3, updated eval report and docs                                                                                      | approved runs 2 and 3 within the 470 request cap and verified 40/40 with 0 violations                                                                             |
 | 2026-12-24 | Gemini in Antigravity IDE      | merged feature/bonus-medium-tasks into main and updated docs                                                                                   | approved merging the 7 tested bonus features after the 3 eval runs finished, will verify mic and link preview on live                                             |
+| 2026-12-25 | Gemini in Antigravity IDE      | ran final judge self-check, live health verification, and doc consistency audit                                                                | reviewed the scoring audit and gaps, checked demo cart and submission deadline                                                                                    |
 
 ## Known limitations
 
@@ -308,6 +309,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 - Allergens outside the seven tracked ones can only be matched by dish name.
 - A search understands common Hindi food words, such as "meetha", "murgh" or "बिरयानी", but not every word in Hindi script. Genie translates the rest.
 - Buttons, cards and error messages are in English, also in a Hinglish chat.
+- Voice is input-only (browser speech recognition into the message box; Genie replies in text). Real microphone behavior depends on browser support (Chrome, Edge, Safari).
 - Live tracking works with one API server, because the updates are passed on in memory.
 - When the language model stays silent, a chat turn stops trying after 35 seconds. Genie then shows the preview made so far, or asks to try again in a minute.
 - Each user can send 40 chat messages a day, so one person cannot use up the free quota. Everyone who uses the demo login shares its 40.
