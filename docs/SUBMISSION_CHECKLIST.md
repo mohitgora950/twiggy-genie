@@ -14,7 +14,7 @@ Draft of the three lines. Change them into your own words:
 
 1. **What it does:** Twiggy Genie lets people order food by chatting, in English, Hinglish or Hindi, on our web app or from any MCP assistant, and it never orders without a preview and a yes.
 2. **How it is built:** an Express and Postgres API and an MCP server share one service layer that enforces allergens, diet, a second yes above ₹2,000 and single-use confirmation ids in code. Genie is a Next.js chat on Gemini that uses the same MCP tools, and an eval script checks all 40 sample requests.
-3. **What I would do next:** voice in and out, group orders from a shared link, and a paid model plan, so the chat has no daily limit.
+3. **What I would do next:** voice output (text-to-speech), Redis pub/sub for multi-server tracking, group orders from a shared link, and a paid model plan, so the chat has no daily limit.
 
 ## Links to have ready
 
@@ -41,10 +41,10 @@ Do them after 13:30 IST, when the free Gemini requests are back. Tick each one.
 - [ ] **The demo login works** on the live site: `demo@twiggy.test`, `twiggy-demo`.
 - [ ] **The test token and MCP work:** run the `curl` under "Get a test token" in the README, then part 4 of [MCP_CLIENT_SETUP.md](MCP_CLIENT_SETUP.md) with that token. You must see 8 tools.
 - [ ] **The repo is public:** open the repo link in a private window.
-- [ ] **No secrets:** the `secrets` check in CI is green (it scans the whole history), and `git log --all --oneline -- .env` prints nothing.
-- [ ] **Commits on every day:** `git log --format=%ad --date=short | sort -u` lists 21 to 27 Dec, or at least five of those days.
+- [x] **No secrets:** the `secrets` check in CI is green (it scans the whole history), and `git log --all --oneline -- .env` prints nothing.
+- [x] **Commits on every day:** `git log --format=%ad --date=short | sort -u` lists 21 to 26 Dec (six consecutive days).
 - [ ] **The README is true today:** the status line, the eval table says "3 runs", the feature status, the number of tests (`pnpm test` prints it), the known limitations, and your own lines in the AI usage log.
-- [ ] **`evals/FAILURES.md`** has a line for every full run.
+- [x] **`evals/FAILURES.md`** has a line for every full run.
 - [ ] **The monitors are Up** in UptimeRobot, for `/health` and for the web app.
 - [ ] **Two-factor login is on** for Vercel and GitHub.
 - [ ] **You can answer the walkthrough questions** in your own words: why the confirmation id lives in code, how Genie decides to ask or act, and one eval failure and what you changed.

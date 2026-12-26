@@ -177,6 +177,8 @@ No request failed in any run.
 
 <!-- eval-report:end -->
 
+> **Baseline note:** the three 40-intent runs above (100%, 0 violations) ran on pre-bonus commit `697870e` (code fingerprint `50182aed2886`, saved in `062de21`). After merging the bonus features (`c68e8a9`), 867 automated tests plus a 10-intent live-model check (`10/10`, 0 violations) passed.
+
 What failed in earlier runs, why, and what we changed: [evals/FAILURES.md](evals/FAILURES.md).
 
 ### Early runs of ten requests
@@ -241,21 +243,21 @@ ARCHITECTURE.md  Design, data model and trade-offs
 
 ## Feature status
 
-| Id                             | Status                                                          |
-| ------------------------------ | --------------------------------------------------------------- |
-| M1 Auth and profile            | Done                                                            |
-| M2 Commerce API                | Done                                                            |
-| M3 MCP server                  | Done, live, checked with MCP Inspector                          |
-| M4 Genie agent                 | Done                                                            |
-| M5 Guardrails                  | Done                                                            |
-| M6 Evals                       | Done: 3 runs of all 40 intents, see Eval results                |
-| G1 Streaming and tool trace    | Done                                                            |
-| G2 Preference memory           | Done, tested on the real model on 22 Dec                        |
-| G3 Live order tracking         | Done, with server-sent events                                   |
-| Bonus: Hinglish                | Done, tested on the real model on 22 Dec, also on the live site |
-| Bonus: time-of-day suggestions | Done, tested on the real model on 22 Dec                        |
-| Bonus: voice ordering          | Done (speech-to-text input; Genie replies in text)              |
-| Bonus: group orders            | Not done                                                        |
+| Id                                  | Status                                                               |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| M1 Auth and profile                 | Done                                                                 |
+| M2 Commerce API                     | Done                                                                 |
+| M3 MCP server                       | Done, live, checked with MCP Inspector                               |
+| M4 Genie agent                      | Done                                                                 |
+| M5 Guardrails                       | Done                                                                 |
+| M6 Evals                            | Done: 3 runs of all 40 intents, see Eval results                     |
+| G1 Streaming and tool trace         | Done                                                                 |
+| G2 Preference memory                | Done, tested on the real model on 22 Dec                             |
+| G3 Live order tracking              | Done, with server-sent events                                        |
+| Bonus: Hinglish                     | Done, tested on the real model on 22 Dec, also on the live site      |
+| Bonus: time-of-day suggestions      | Done, tested on the real model on 22 Dec                             |
+| Bonus: voice input (speech-to-text) | Done (input-only; Genie replies in text; depends on browser support) |
+| Bonus: group orders                 | Not done                                                             |
 
 ## Test logins
 
@@ -299,6 +301,7 @@ Real values go in `.env`, which git ignores. [.env.example](.env.example) has al
 | 2026-12-23 | Gemini in Antigravity IDE      | ran final eval runs 2 and 3, updated eval report and docs                                                                                      | approved runs 2 and 3 within the 470 request cap and verified 40/40 with 0 violations                                                                             |
 | 2026-12-24 | Gemini in Antigravity IDE      | merged feature/bonus-medium-tasks into main and updated docs                                                                                   | approved merging the 7 tested bonus features after the 3 eval runs finished, will verify mic and link preview on live                                             |
 | 2026-12-25 | Gemini in Antigravity IDE      | ran final judge self-check, live health verification, and doc consistency audit                                                                | reviewed the scoring audit and gaps, checked demo cart and submission deadline                                                                                    |
+| 2026-12-26 | Gemini in Antigravity IDE      | read-only pre-submission gate audit, walkthrough prep sheet, and clarifying eval baseline / voice-input wording in docs                        | verified live endpoints and 3-line summary accuracy, preparing for final submission and walkthrough                                                               |
 
 ## Known limitations
 

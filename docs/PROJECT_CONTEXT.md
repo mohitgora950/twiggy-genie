@@ -1,6 +1,6 @@
 # Project context
 
-Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 25 Dec 2026, after the final pre-submission self-check audit.
+Read this first if you are new to the project, whether you are a person or an AI assistant. Last updated: 26 Dec 2026, after read-only pre-submission checks.
 
 ## 1. What this is
 
@@ -13,17 +13,17 @@ Scoring: auth and data 10, commerce API 15, MCP server 20, agent quality 20, gua
 
 ## 2. Status
 
-| Phase                             | Status                                                                                                                                          |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                        |
-| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                          |
-| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                          |
-| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                      |
-| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                             |
-| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                     |
-| 6 Evals (M6)                      | Done: 3 full runs on the real model, 22 and 23 Dec (40 of 40, 0 rule violations each, code commit `697870e`).                                   |
-| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API. |
-| 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.  |
+| Phase                             | Status                                                                                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Plan and skeleton               | Done. Repo: https://github.com/mohitgora950/twiggy-genie                                                                                                                                                                  |
+| 1 Data model and auth (M1)        | Done, checked on Neon.                                                                                                                                                                                                    |
+| 2 Commerce API and simulator (M2) | Done, checked on Neon.                                                                                                                                                                                                    |
+| 3 MCP server (M3)                 | Done, checked on Neon with MCP Inspector and `mcp-remote`.                                                                                                                                                                |
+| 4 Genie and web app (M4, G1)      | Done, checked with the real model and in a browser.                                                                                                                                                                       |
+| 5 Guardrails (M5)                 | Done, checked with a scripted model that breaks every rule.                                                                                                                                                               |
+| 6 Evals (M6)                      | Done: 3 full runs on pre-bonus commit `697870e` (`50182aed2886`, saved in `062de21`), 40/40 and 0 violations each. After bonus merge (`c68e8a9`): 867 automated tests + 10-intent live-model check (10/10, 0 violations). |
+| 7 Deployment and docs             | Live on Render and Vercel since 22 Dec. `/health`, a test token, MCP `tools/list` and a search with MCP Inspector were checked on the live API.                                                                           |
+| 8 G3, Hinglish and G2             | Done. On the real model on 22 Dec, 4 of 4 bonus conversations passed after one prompt fix, and a Hinglish guest chat ordered on the live site.                                                                            |
 
 M1 to M6, G1, G2, G3, Hinglish, time-of-day suggestions and voice input (speech-to-text; Genie replies in text) are done. Group orders are not done.
 
@@ -185,7 +185,11 @@ Evals need only `GOOGLE_GENERATIVE_AI_API_KEY`, not a database. The free limits 
 - **23 Dec after 13:30 IST:** the owner does the two last full runs and puts the numbers into the README, without AI help, with the exact commands in [EASY_TASKS.md](EASY_TASKS.md#the-final-eval-runs-on-23-december).
 - **24 Dec, done:** `feature/bonus-medium-tasks` (tasks 4, 5 and 7 to 11) merged into `main` after the three full eval runs were saved.
 - **25 Dec, done:** final judge self-check audit run against the repo, live health endpoints (`/health`, `/login`, `/opengraph-image.png`), git history, and markdown links.
-- **25 to 27 Dec:** the owner completes the remaining manual checks in [EASY_TASKS.md](EASY_TASKS.md) (Tasks 2, 3, 6, real mic, WhatsApp preview, incognito/phone check) and submits using [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
+- **26 Dec, done (read-only pre-submission checks):**
+  - Live endpoints: `GET /health` returned `200 OK` (`{"status":"ok","version":"56ef0a9"}`), `POST /api/eval/token` with `{}` returned `400 INVALID_INPUT`, `POST /mcp` with `{}` returned `401 UNAUTHORIZED`, and web `GET /login` returned `200 OK`.
+  - Exact 8 MCP tools confirmed in `apps/api/src/mcp/tools.ts`: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+  - Git & secrets: `.env` is untracked (`git ls-files .env` empty), earliest commit is `759d5f3` (`2026-12-21 16:02:19 +0530`, after 21 Dec 12:00 AM IST), and commit history spans `2026-12-21` through `2026-12-26`.
+- **26 Dec, remaining manual checks:** the owner completes any remaining manual checks (Tasks 2, 3, 6, real mic, WhatsApp preview, incognito/phone check) and submits using [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
 
 ## 12. Decisions
 
